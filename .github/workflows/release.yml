@@ -164,13 +164,24 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - env:
+      - name: Rename platform installers
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(jq -r .version mygo.json)"
+          sh scripts/rename-release-assets.sh "v$version" "$GITHUB_REPOSITORY"
+      - name: Check the release assets
+        env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
           version="$(jq -r .version mygo.json)"
           names="$(gh release view "v$version" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')"
-          want="install-server.sh install-server.ps1 install.sh"
+          want="install-server.sh install-server.ps1 install.sh install.ps1 SHA256SUMS"
+          want="$want kova-$version-macos-arm64.dmg kova-$version-macos-amd64.dmg"
+          want="$want kova-$version-windows-amd64-setup.exe kova-$version-windows-arm64-setup.exe"
+          want="$want kova-$version-linux-amd64.deb kova-$version-linux-arm64.deb"
+          want="$want kova-$version-linux-x86_64.rpm kova-$version-linux-aarch64.rpm"
           for p in linux-amd64 linux-arm64 darwin-amd64 darwin-arm64 windows-amd64 windows-arm64; do
             ext=tar.gz
             case "$p" in windows-*) ext=zip ;; esac

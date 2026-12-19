@@ -32,6 +32,7 @@ jobs:
         run: |
           sh -n scripts/install-server.sh
           sh -n scripts/build-server.sh
+          sh -n scripts/rename-release-assets.sh
           pwsh -NoProfile -Command '$e = $null; [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path scripts/install-server.ps1), [ref]$null, [ref]$e) | Out-Null; if ($e) { $e; exit 1 }'
 
   windows-home-test:
