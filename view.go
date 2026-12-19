@@ -424,7 +424,11 @@ func (a *App) groupBody(c *ui.Context, pal *palette, g group, gi int, moving boo
 	}
 	pointerTooltip(c, hdr, "tip-project-"+key, g.host.shortDir(g.project.Dir))
 	hdr.ContextMenu(func(m *ui.Menu) {
-		if m.Item(locales.ActionNewSession()).Chosen() {
+		if g.project.IsSSH() {
+			if m.Item(locales.ActionSshServers()).Chosen() {
+				a.openSSHQuick()
+			}
+		} else if m.Item(locales.ActionNewSession()).Chosen() {
 			a.newSessionOn(g.host, id)
 		}
 		label := locales.SidebarCollapse()
@@ -500,13 +504,21 @@ func (a *App) groupBody(c *ui.Context, pal *palette, g group, gi int, moving boo
 			ui.Text(c, locales.SidebarNeedsYou(needs)).FontSize(12.5).FontWeight(500).TextColor(pal.attention).SingleLine()
 		}
 		if hovered {
-			b := ui.ButtonBase(c.Key("add")).Size(20, 20).Radius(5).Center().TextColor(pal.textMuted).Label(locales.NewSessionIn(g.project.Name)).Tooltip(locales.ActionNewSession())
+			tip, label := locales.ActionNewSession(), locales.NewSessionIn(g.project.Name)
+			if g.project.IsSSH() {
+				tip, label = locales.ActionSshServers(), locales.ActionSshServers()
+			}
+			b := ui.ButtonBase(c.Key("add")).Size(20, 20).Radius(5).Center().TextColor(pal.textMuted).Label(label).Tooltip(tip)
 			if b.Hovered() {
 				b.Background(pal.rowHover).TextColor(pal.text)
 			}
 			b.Children(func() { ui.Icon(c, plusIcon).Size(13, 13) })
 			if b.Clicked() {
-				a.newSessionOn(g.host, id)
+				if g.project.IsSSH() {
+					a.openSSHQuick()
+				} else {
+					a.newSessionOn(g.host, id)
+				}
 			}
 		}
 	})
@@ -832,9 +844,13 @@ func (a *App) sessionMenu(m *ui.Menu, s *proto.Session) {
 		}
 	}
 	h := a.hostOf(id)
+	isSSHSess := s.FocusPane() != nil && s.FocusPane().IsSSH()
 	m.Submenu(locales.SessionMoveToProject(), func(m *ui.Menu) {
-		// A session moves among its host's projects alone.
+		// A session moves among its host's compatible projects alone.
 		for _, p := range a.projectsOf(h) {
+			if p.IsSSH() != isSSHSess {
+				continue
+			}
 			if m.Item(p.Name).Checked(p.ID == s.Project).Disabled(p.ID == s.Project).Chosen() {
 				pid := p.ID
 				a.defer_(func() { a.moveSession(id, pid) })
@@ -848,7 +864,6 @@ func (a *App) sessionMenu(m *ui.Menu, s *proto.Session) {
 	if m.Item(locales.SessionCopyDirectory()).Disabled(s.WorkDir() == "").Chosen() {
 		a.copyText = s.WorkDir()
 	}
-	isSSHSess := s.FocusPane() != nil && s.FocusPane().IsSSH()
 	if m.Item(locales.SessionRevealIn(fileManager())).Disabled(s.WorkDir() == "" || h.remote() || isSSHSess).Chosen() {
 		a.openLink(id, s.WorkDir())
 	}

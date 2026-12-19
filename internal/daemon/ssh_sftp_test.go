@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"io"
+	"log"
 	"net"
 	"os"
 	"path"
@@ -330,4 +331,76 @@ func TestDaemonSSHJumpHostSFTPAndRestore(t *testing.T) {
 	if !strings.Contains(text, "SSH session restored") {
 		t.Fatalf("expected restored banner, got %q", text)
 	}
+}
+
+func TestSSHProjectIsolatedAndPrunedWhenEmpty(t *testing.T) {
+	t.Run("projectFor skips SSH groups and falls back to Home", func(t *testing.T) {
+		d := projectDaemon(t)
+		// Include both a legacy SSH project (saved without SSH:true) and a marked one.
+		d.projects = []proto.Project{{ID: "legacy-ssh", Name: "SSH"}}
+		prodID := d.sshProjectFor("SSH · Prod")
+		if prodID == "" {
+			t.Fatal("sshProjectFor returned empty id")
+		}
+		if got := d.projectFor("", ""); got == "legacy-ssh" || got == prodID {
+			t.Fatalf("projectFor(\"\", \"\") picked SSH project %q", got)
+		} else {
+			var found *proto.Project
+			for i := range d.projects {
+				if d.projects[i].ID == got {
+					found = &d.projects[i]
+				}
+			}
+			if found == nil || found.IsSSH() || found.Name != "Home" || found.Dir != proto.Home() {
+				t.Fatalf("projectFor(\"\", \"\") created %+v, want Home (%q)", found, proto.Home())
+			}
+		}
+	})
+
+	t.Run("closing last SSH session prunes empty SSH project", func(t *testing.T) {
+		d := projectDaemon(t)
+		d.log = log.New(io.Discard, "", 0)
+		sshProj := d.sshProjectFor("SSH")
+		s := &session{id: "s-ssh", project: sshProj}
+		d.sessions = []*session{s}
+		if err := d.removeSession("s-ssh"); err != nil {
+			t.Fatalf("removeSession: %v", err)
+		}
+		if got := d.state().Projects; len(got) != 0 {
+			t.Fatalf("projects after closing last SSH session = %+v, want empty", got)
+		}
+	})
+
+	t.Run("restore prunes empty legacy SSH project", func(t *testing.T) {
+		d := projectDaemon(t)
+		d.log = log.New(io.Discard, "", 0)
+		d.projects = []proto.Project{
+			{ID: "legacy-ssh", Name: "SSH"},
+			{ID: "home", Name: "Home", Dir: proto.Home()},
+		}
+		d.saveState()
+
+		restored := &Daemon{dir: d.dir, log: log.New(io.Discard, "", 0)}
+		restored.viewed.Store(new(string))
+		restored.restore()
+		got := restored.state().Projects
+		if len(got) != 1 || got[0].ID != "home" {
+			t.Fatalf("restored projects = %+v, want only [home]", got)
+		}
+	})
+
+	t.Run("local create ignores SSH project ref", func(t *testing.T) {
+		d := projectDaemon(t)
+		d.log = log.New(io.Discard, "", 0)
+		d.panes = make(map[string]*pane)
+		sshProj := d.sshProjectFor("SSH")
+		sess, err := d.create(proto.CreateParams{Project: sshProj, Command: []string{"true"}})
+		if err != nil {
+			t.Fatalf("d.create: %v", err)
+		}
+		t.Cleanup(func() { _ = d.removeSession(sess.ID) })
+		if sess.Project == sshProj {
+			t.Fatalf("local session landed in SSH project %q", sshProj)
+		}
+	})
 }

@@ -31,7 +31,11 @@ func (a *App) newWorktreeSession() {
 	}
 	var p proto.CreateParams
 	if cur := a.session(a.selected); cur != nil && a.hostOf(cur.ID) == h {
-		p.Project, p.After, p.Dir = cur.Project, cur.ID, cur.FocusPane().WorkDir()
+		curProj := a.project(cur.Project)
+		curIsSSH := cur.FocusPane().IsSSH() || (curProj != nil && curProj.IsSSH())
+		if !curIsSSH {
+			p.Project, p.After, p.Dir = cur.Project, cur.ID, cur.FocusPane().WorkDir()
+		}
 		p.Cols, p.Rows = cur.Cols, cur.Rows
 	}
 	if a.set.WorktreeBase == "current" {

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1
+
+- **Fixed local terminals grouping under SSH.** Virtual SSH sidebar groups are now isolated from local directory projects and automatically pruned when their last SSH session closes. Clicking `+` or pressing <kbd>⌘</kbd><kbd>T</kbd> — even after closing an SSH session or while an SSH session is selected — now starts a local terminal in your local project / `Home` (`~`) instead of under `SSH`.
+- **Cleaner SSH group actions.** Clicking `+` or choosing the primary action on an `SSH` sidebar group opens SSH Quick Connect instead of creating a local shell inside the SSH group; Command Palette and Move to Project menus now keep SSH and local project targets separate.
+- **Explicit OS names on desktop installers.** Release installers now include `macos`, `windows`, or `linux` in their filenames (`kova-0.1.1-macos-arm64.dmg`, `kova-0.1.1-windows-amd64-setup.exe`, `kova-0.1.1-linux-amd64.deb`, etc.).
+
 ## 0.1.0
 
 Initial release of **Kova**, forked from [Kero](https://github.com/egoist/kero) `v2.1.36`.

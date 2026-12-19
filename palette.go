@@ -206,6 +206,9 @@ func (a *App) paletteItems() []paletteItem {
 	cmds = append(cmds, paletteItem{title: locales.PaletteRestartService(), detail: locales.PaletteRestartServiceDetail(),
 		words: en.PaletteRestartService() + " " + en.PaletteRestartServiceDetail(), run: a.restartDaemon})
 	for _, p := range a.st.Projects {
+		if p.IsSSH() {
+			continue
+		}
 		id := p.ID
 		h := a.hostOf(id)
 		detail := h.shortDir(p.Dir)

@@ -434,6 +434,22 @@ func newID() string {
 	return string(b[:])
 }
 
+// sshProjectFor returns the virtual SSH group for ref, creating one marked
+// SSH=true when none exists. d.mu is held.
+func (d *Daemon) sshProjectFor(ref string) string {
+	for i, p := range d.projects {
+		if p.ID == ref || (p.IsSSH() && strings.EqualFold(p.Name, ref)) {
+			if !p.SSH {
+				d.projects[i].SSH = true
+			}
+			return p.ID
+		}
+	}
+	p := proto.Project{ID: newID(), Name: ref, SSH: true}
+	d.projects = append(d.projects, p)
+	return p.ID
+}
+
 // projectFor returns the project a new session goes in: the one named, or
 // the one whose directory holds dir, or a new one for dir's repository.
 // d.mu is held.
@@ -449,8 +465,10 @@ func (d *Daemon) projectFor(ref, dir string) string {
 		return p.ID
 	}
 	if dir == "" {
-		if len(d.projects) > 0 {
-			return d.projects[0].ID
+		for _, p := range d.projects {
+			if !p.IsSSH() {
+				return p.ID
+			}
 		}
 		dir = proto.Home()
 	}

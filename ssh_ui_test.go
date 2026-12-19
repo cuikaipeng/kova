@@ -1,6 +1,8 @@
 package main
 
 import (
+	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -266,5 +268,98 @@ func TestSFTPFollowsTerminalDirAndRespectsManualBrowse(t *testing.T) {
 	s.Pane.Dir = "/root/nginx-1.26.3"
 	if got := a.paneShortDir(s.ID, &s.Pane); got != "~/nginx-1.26.3" {
 		t.Fatalf("paneShortDir at /root/nginx-1.26.3 = %q, want ~/nginx-1.26.3", got)
+	}
+}
+
+func TestNewSessionSkipsSSHProjectsAndSessions(t *testing.T) {
+	a := testApp(t)
+	a.local().conn = connReady
+	a.set.NewSessionDir = "current"
+
+	gotParams := make(chan proto.CreateParams, 4)
+	cl, stop := projectClient(t, func(method string, raw json.RawMessage) (any, error) {
+		if method != "create" {
+			return nil, errors.New("unexpected method " + method)
+		}
+		var p proto.CreateParams
+		if err := json.Unmarshal(raw, &p); err != nil {
+			return nil, err
+		}
+		gotParams <- p
+		return proto.Session{ID: "local-1", Project: "home", Dir: p.Dir}, nil
+	})
+	a.local().cl = cl
+	defer stop()
+
+	// Case 1: only an empty legacy SSH project exists -> newSession("") targets Home, not SSH.
+	a.st = proto.State{
+		Projects: []proto.Project{{ID: "proj-ssh", Name: "SSH"}},
+	}
+	a.mergeState(a.local(), a.st)
+	a.selected = ""
+	a.newSession("")
+	select {
+	case p := <-gotParams:
+		if p.Project != "" || p.Dir != proto.Home() {
+			t.Fatalf("case 1 CreateParams = %+v, want Project=\"\" Dir=%q", p, proto.Home())
+		}
+	case <-time.After(time.Second):
+		t.Fatal("case 1: timed out waiting for create call")
+	}
+
+	// Case 2: SSH session is currently selected (with remote /root) -> newSession("")
+	// must NOT inherit SSH project, After, or remote /root directory.
+	sshPane := proto.Pane{
+		ID: "ssh-pane-1", Shell: "ssh", Dir: "/root", Status: proto.Idle, Progress: -1,
+		SSH: &proto.SSHPane{ProfileID: "p1", Name: "Aliyun", Host: "1.2.3.4", User: "root", State: "connected", Home: "/root"},
+	}
+	a.st = proto.State{
+		Projects: []proto.Project{{ID: "proj-ssh", Name: "SSH", SSH: true}},
+		Sessions: []proto.Session{{
+			ID: "s-ssh", Project: "proj-ssh", Name: "Aliyun",
+			Pane: sshPane, Panes: []proto.Pane{sshPane}, Focus: sshPane.ID,
+		}},
+	}
+	a.mergeState(a.local(), a.st)
+	a.selected = "s-ssh"
+	a.newSession("")
+	select {
+	case p := <-gotParams:
+		if p.Project != "" || p.After != "" || p.Dir != proto.Home() {
+			t.Fatalf("case 2 CreateParams = %+v, want Project=\"\" After=\"\" Dir=%q", p, proto.Home())
+		}
+	case <-time.After(time.Second):
+		t.Fatal("case 2: timed out waiting for create call")
+	}
+
+	// Case 3: both local Home project and SSH session exist, SSH selected -> newSession("")
+	// leaves Project and Dir empty so daemon chooses Home instead of SSH.
+	a.st = proto.State{
+		Projects: []proto.Project{
+			{ID: "proj-ssh", Name: "SSH", SSH: true},
+			{ID: "proj-home", Name: "Home", Dir: proto.Home()},
+		},
+		Sessions: []proto.Session{{
+			ID: "s-ssh", Project: "proj-ssh", Name: "Aliyun",
+			Pane: sshPane, Panes: []proto.Pane{sshPane}, Focus: sshPane.ID,
+		}},
+	}
+	a.mergeState(a.local(), a.st)
+	a.selected = "s-ssh"
+	a.newSession("")
+	select {
+	case p := <-gotParams:
+		if p.Project != "" || p.After != "" || p.Dir != "" {
+			t.Fatalf("case 3 CreateParams = %+v, want Project=\"\" After=\"\" Dir=\"\"", p)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("case 3: timed out waiting for create call")
+	}
+
+	// Case 4: Command Palette does not offer "New Session in SSH" for virtual SSH projects.
+	for _, it := range a.paletteItems() {
+		if strings.Contains(it.words, "New Session in SSH") {
+			t.Fatalf("palette unexpectedly offered local new-session command for SSH project: %+v", it)
+		}
 	}
 }

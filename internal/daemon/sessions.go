@@ -331,7 +331,7 @@ func (d *Daemon) create(p proto.CreateParams) (proto.Session, error) {
 			}
 		}
 		d.mu.Lock()
-		project = d.projectFor(projRef, "")
+		project = d.sshProjectFor(projRef)
 		d.mu.Unlock()
 		name = strings.TrimSpace(p.Name)
 		if name == "" {
@@ -344,7 +344,16 @@ func (d *Daemon) create(p proto.CreateParams) (proto.Session, error) {
 			return proto.Session{}, err
 		}
 		d.mu.Lock()
-		project = d.projectFor(p.Project, dir)
+		projRef := p.Project
+		if projRef != "" {
+			for _, pr := range d.projects {
+				if (pr.ID == projRef || strings.EqualFold(pr.Name, projRef)) && pr.IsSSH() {
+					projRef = ""
+					break
+				}
+			}
+		}
+		project = d.projectFor(projRef, dir)
 		if dir == "" {
 			for _, pr := range d.projects {
 				if pr.ID == project {
@@ -525,6 +534,7 @@ func (d *Daemon) removePane(id string) error {
 				// last live pane.
 				d.unrestored = append(d.unrestored, s.saved())
 			}
+			d.pruneEmptySSHProjectsLocked()
 		} else if s.focus == id {
 			s.focus = s.panes[0].info.ID
 		}
@@ -561,6 +571,7 @@ func (d *Daemon) removeSession(ref string) error {
 	for _, p := range panes {
 		delete(d.panes, p.info.ID)
 	}
+	d.pruneEmptySSHProjectsLocked()
 	d.mu.Unlock()
 	for _, p := range panes {
 		p.close()
@@ -600,7 +611,29 @@ func (d *Daemon) move(p proto.MoveParams) error {
 		at = j + 1
 	}
 	d.sessions = slices.Insert(d.sessions, at, s)
+	d.pruneEmptySSHProjectsLocked()
 	return nil
+}
+
+// pruneEmptySSHProjectsLocked removes virtual SSH groups that no longer hold
+// any live or unrestored sessions. d.mu is held.
+func (d *Daemon) pruneEmptySSHProjectsLocked() {
+	d.projects = slices.DeleteFunc(d.projects, func(p proto.Project) bool {
+		if !p.IsSSH() {
+			return false
+		}
+		for _, s := range d.sessions {
+			if s.project == p.ID {
+				return false
+			}
+		}
+		for _, u := range d.unrestored {
+			if u.Project == p.ID {
+				return false
+			}
+		}
+		return true
+	})
 }
 
 // sameLeaves reports whether a layout shows exactly a session's panes.

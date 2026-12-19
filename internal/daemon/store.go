@@ -217,6 +217,7 @@ func (d *Daemon) restore() {
 	if !set.RestoreSessions {
 		// The projects stay; the sessions of the last daemon do not.
 		d.projects = st.Projects
+		d.pruneEmptySSHProjectsLocked()
 		return
 	}
 	d.projects = st.Projects
@@ -260,6 +261,7 @@ func (d *Daemon) restore() {
 		panes += len(s.panes)
 		d.log.Printf("session %s restored, %d panes", s.id, len(s.panes))
 	}
+	d.pruneEmptySSHProjectsLocked()
 	// The one line a restart after a crash is found by: what the
 	// predecessor left and what came back with it.
 	d.log.Printf("picked up after a previous kovad (state saved %s): %d sessions, %d panes restored", when, sessions, panes)

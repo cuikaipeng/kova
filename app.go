@@ -1287,9 +1287,16 @@ func (a *App) newSessionOn(h *host, projectID string) {
 	if h.cl == nil {
 		return
 	}
+	if projectID != "" {
+		if pr := a.project(projectID); pr != nil && pr.IsSSH() {
+			projectID = ""
+		}
+	}
 	p := proto.CreateParams{Project: projectID}
 	if cur := a.session(a.selected); cur != nil && a.hostOf(cur.ID) == h {
-		if projectID == "" || cur.Project == projectID {
+		curProj := a.project(cur.Project)
+		curIsSSH := cur.FocusPane().IsSSH() || (curProj != nil && curProj.IsSSH())
+		if !curIsSSH && (projectID == "" || cur.Project == projectID) {
 			p.Project, p.After = cur.Project, cur.ID
 			if a.set.NewSessionDir == "current" {
 				p.Dir = cur.FocusPane().WorkDir()
@@ -1313,7 +1320,14 @@ func (a *App) newSessionOn(h *host, projectID string) {
 			}
 		}
 	}
-	if p.Project == "" && len(a.projectsOf(h)) == 0 && a.set.NewSessionDir != "custom" {
+	hasLocalProject := false
+	for _, pr := range a.projectsOf(h) {
+		if !pr.IsSSH() {
+			hasLocalProject = true
+			break
+		}
+	}
+	if p.Project == "" && !hasLocalProject && a.set.NewSessionDir != "custom" {
 		p.Dir = home
 	}
 	a.create(h, p, "")
@@ -1380,7 +1394,11 @@ func (a *App) addPending(h *host, s proto.Session) {
 	a.own(h, s)
 	a.st.Sessions = append(a.st.Sessions, s)
 	if a.project(s.Project) == nil {
-		a.st.Projects = append(a.st.Projects, proto.Project{ID: s.Project, Name: proto.DirName(s.Dir), Dir: s.Dir})
+		pr := proto.Project{ID: s.Project, Name: proto.DirName(s.Dir), Dir: s.Dir}
+		if s.FocusPane().IsSSH() {
+			pr.Name, pr.Dir, pr.SSH = "SSH", "", true
+		}
+		a.st.Projects = append(a.st.Projects, pr)
 	}
 }
 

@@ -150,6 +150,18 @@ type Project struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
 	Dir  string `json:"dir,omitempty"`
+	// SSH marks a virtual sidebar group created for built-in SSH sessions;
+	// local terminals never default into or target it.
+	SSH bool `json:"ssh,omitempty"`
+}
+
+// IsSSH reports whether the project is a virtual group for built-in SSH
+// sessions, including legacy state saved before the SSH field existed.
+func (p Project) IsSSH() bool {
+	if p.SSH {
+		return true
+	}
+	return p.Dir == "" && (p.Name == "SSH" || strings.HasPrefix(p.Name, "SSH · "))
 }
 
 // Pane is a terminal the daemon keeps running: a shell in a
