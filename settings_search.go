@@ -81,20 +81,24 @@ func settingsIndex() []searchEntry {
 		{"notifications", locales.SetDockBadge(), "dock-badge count badge waiting unread done finished unseen"},
 		{"notifications", locales.SetDockBounce(), "dock-bounce attention"},
 
-		{"agents", locales.SetRemoteControlRow(), "remote-control kero do focus browser automation"},
+		{"agents", locales.SetRemoteControlRow(), "remote-control kova do focus browser automation"},
 		{"agents", locales.SetCliRow(), "cli command line tool install path"},
 		{"agents", "Claude Code", "skill agents install"},
 		{"agents", "Codex, OpenCode, Pi", "skill agents install"},
 		{"agents", locales.SetProgramStatus(), "osc 7501 report progress"},
 
-		{"hosts", locales.SetHosts(), "host hosts remote server ssh tailscale tailnet wsl machine linux devbox -H kero hosts"},
+		{"ssh", locales.SetSshTitle(), "ssh server profile password keychain jump host bastion sftp login tabby"},
+		{"ssh", locales.SetSshImport(), "import ssh config ~/.ssh/config"},
+		{"ssh", locales.SetSshAdd(), "add ssh server host port user password key jump"},
+
+		{"hosts", locales.SetHosts(), "host hosts remote server ssh tailscale tailnet wsl machine linux devbox -H kova hosts"},
 		{"hosts", locales.SetHostAdd(), "add host address ssh wsl https"},
-		{"hosts", locales.SetHostRemoteControl(), "remote-control host kero do focus"},
+		{"hosts", locales.SetHostRemoteControl(), "remote-control host kova do focus"},
 		{"hosts", locales.SetListen(), "listen tailnet tailscale share this computer host port 7373 listen-allow"},
 
 		{"advanced", locales.SetConfigFile(), "configuration ghostty edit file dotfiles"},
-		{"advanced", "kerod", "daemon background service restart sessions"},
-		{"advanced", locales.SetLog(), "kerod log debug"},
+		{"advanced", "kovad", "daemon background service restart sessions"},
+		{"advanced", locales.SetLog(), "kovad log debug"},
 		{"advanced", locales.SetFolder(), "data directory finder"},
 		{"advanced", locales.SetReset(), "defaults reset"},
 	}
@@ -123,13 +127,14 @@ func searchEntries(shortcuts map[string]string) []searchEntry {
 // action by when its title doesn't say it.
 var actionWords = map[string]string{
 	"settings.open":       "preferences options config configure",
-	"cli.install":         "kero command line shell path terminal",
+	"cli.install":         "kova command line shell path terminal",
 	"app.quitAll":         "exit quit kill stop end all sessions",
 	"session.new":         "create add tab terminal shell",
 	"session.newHome":     "create add tab terminal shell home directory ~",
 	"session.newWorktree": "create add worktree branch checkout agent isolate parallel",
 	"conversation.resume": "history agent claude codex pi opencode continue reopen restore past chat",
 	"project.open":        "folder directory repo repository workspace add",
+	"ssh.open":            "ssh server connect login remote bastion jump sftp tabby",
 	"palette.open":        "switch jump search find command palette",
 	"session.attention":   "waiting blocked attention notification needs input agent",
 	"session.next":        "switch tab forward",
@@ -172,8 +177,9 @@ var pageWords = map[string]string{
 	"notifications": "alerts sound badge dock notify",
 	"keyboard":      "shortcuts keybindings keys hotkeys",
 	"agents":        "claude codex ai skill cli remote control",
+	"ssh":           "ssh server login password key jump bastion sftp tabby",
 	"hosts":         "remote ssh server machine tailscale wsl",
-	"advanced":      "config file daemon kerod log reset",
+	"advanced":      "config file daemon kovad log reset",
 }
 
 // matches reports whether every word of a query is in a text.

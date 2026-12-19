@@ -14,7 +14,7 @@ import (
 // pid is unknown, but "no daemon" is not the answer, and a caller that
 // reads it as none stops nothing and says it stopped.
 func TestDaemonPIDSaysWhenNobodySaysHello(t *testing.T) {
-	sock := filepath.Join(t.TempDir(), "kerod.sock")
+	sock := filepath.Join(t.TempDir(), "kovad.sock")
 	ln, err := net.Listen("unix", sock)
 	if err != nil {
 		t.Fatal(err)
@@ -33,7 +33,7 @@ func TestDaemonPIDSaysWhenNobodySaysHello(t *testing.T) {
 			}()
 		}
 	}()
-	t.Setenv("KERO_SOCKET", sock)
+	t.Setenv("KOVA_SOCKET", sock)
 	pid, err := DaemonPID()
 	if err == nil {
 		t.Fatalf("a daemon that did not say hello was read as none: pid %d", pid)
@@ -46,7 +46,7 @@ func TestDaemonPIDSaysWhenNobodySaysHello(t *testing.T) {
 // No daemon answers the socket when it is not there: that is none, and it
 // is no error.
 func TestDaemonPIDOfNoDaemon(t *testing.T) {
-	t.Setenv("KERO_SOCKET", filepath.Join(t.TempDir(), "kerod.sock"))
+	t.Setenv("KOVA_SOCKET", filepath.Join(t.TempDir(), "kovad.sock"))
 	pid, err := DaemonPID()
 	if err != nil {
 		t.Errorf("no daemon answered the socket: %v, want none and no error", err)
@@ -67,7 +67,7 @@ func TestDaemonPIDSaysWhenTheSocketCannotBeAsked(t *testing.T) {
 		t.Skip("root asks the socket whatever its folder's permissions")
 	}
 	dir := t.TempDir()
-	sock := filepath.Join(dir, "kerod.sock")
+	sock := filepath.Join(dir, "kovad.sock")
 	ln, err := net.Listen("unix", sock)
 	if err != nil {
 		t.Fatal(err)
@@ -80,7 +80,7 @@ func TestDaemonPIDSaysWhenTheSocketCannotBeAsked(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { os.Chmod(dir, 0o700) })
-	t.Setenv("KERO_SOCKET", sock)
+	t.Setenv("KOVA_SOCKET", sock)
 	pid, err := DaemonPID()
 	if err == nil {
 		t.Fatalf("a kerod that could not be asked was read as none: pid %d", pid)

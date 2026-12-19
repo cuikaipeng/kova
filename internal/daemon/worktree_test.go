@@ -46,7 +46,7 @@ func TestWorktreeSession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := filepath.Join(repo, ".kero", "worktrees", "fix-login")
+	want := filepath.Join(repo, ".kova", "worktrees", "fix-login")
 	wt := s.Worktree
 	if wt == nil || wt.Path != want || wt.Branch != "fix/login" || wt.Base != "main" || wt.Main != repo || s.Project != "pr" {
 		t.Fatalf("session %+v, worktree %+v", s, wt)
@@ -145,12 +145,12 @@ func TestWorktreeGoneWhenPaneFails(t *testing.T) {
 	if err := os.WriteFile(cfg, []byte("command = "+sh+"\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("KERO_CONFIG", cfg)
+	t.Setenv("KOVA_CONFIG", cfg)
 
 	if _, err := d.create(proto.CreateParams{Dir: repo, Worktree: "fix/login"}); err == nil {
 		t.Fatal("made a session whose pane cannot start")
 	}
-	path := filepath.Join(repo, ".kero", "worktrees", "fix-login")
+	path := filepath.Join(repo, ".kova", "worktrees", "fix-login")
 	if _, err := os.Stat(path); !os.IsNotExist(err) {
 		t.Errorf("the worktree of the session that never started stays: %v", err)
 	}
@@ -178,7 +178,7 @@ func TestWorktreeExcludesItsOwnFolder(t *testing.T) {
 	if err := os.WriteFile(cfg, []byte("worktree-dir = wt\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("KERO_CONFIG", cfg)
+	t.Setenv("KOVA_CONFIG", cfg)
 
 	s, err := d.create(proto.CreateParams{Dir: repo, Worktree: "fix"})
 	if err != nil {
@@ -207,7 +207,7 @@ func gitOut(t *testing.T, dir string, args ...string) string {
 
 func TestWorktreePath(t *testing.T) {
 	main := filepath.FromSlash("/src/kero")
-	if got := worktreePath(main, "fix/login", ""); got != filepath.FromSlash("/src/kero/.kero/worktrees/fix-login") {
+	if got := worktreePath(main, "fix/login", ""); got != filepath.FromSlash("/src/kero/.kova/worktrees/fix-login") {
 		t.Error(got)
 	}
 	if got := worktreePath(main, "x", filepath.FromSlash("/wt")); got != filepath.FromSlash("/wt/kero/x") {

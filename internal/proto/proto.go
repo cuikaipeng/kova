@@ -215,6 +215,8 @@ type Pane struct {
 	// Turn is where the pane's agent last started working: a snapshot of
 	// its worktree, which its changes since are of.
 	Turn *Turn `json:"turn,omitempty"`
+	// SSH is set when this pane runs a built-in SSH client session.
+	SSH *SSHPane `json:"ssh,omitempty"`
 }
 
 // GitInfo is a git worktree's branch and changes, as kerod last found
@@ -406,6 +408,14 @@ func (p *Pane) PaneName() string {
 		}
 		return URLHost(p.URL)
 	}
+	if p.IsSSH() {
+		if p.SSH.Name != "" {
+			return p.SSH.Name
+		}
+		if p.SSH.Host != "" {
+			return p.SSH.Host
+		}
+	}
 	if p.Process != "" {
 		if t := CleanTitle(p.Title); t != "" && !looksLikePath(t) {
 			return t
@@ -426,6 +436,9 @@ func (p *Pane) PaneName() string {
 
 // Browser reports whether the pane is a browser's, not a terminal's.
 func (p *Pane) Browser() bool { return p.URL != "" }
+
+// IsSSH reports whether the pane runs a built-in SSH connection.
+func (p *Pane) IsSSH() bool { return p.SSH != nil }
 
 // WorkDir is where the pane works: the foreground program's directory,
 // else the shell's.
@@ -477,6 +490,9 @@ func (s *Session) DisplayName(from string) string {
 	// A session of browsers alone goes by its page: beside a terminal,
 	// a browser names it no more than a shell does.
 	if p.Browser() && !s.hasTerminal() {
+		return p.PaneName()
+	}
+	if p.IsSSH() {
 		return p.PaneName()
 	}
 	if p.Dir != "" {
@@ -614,22 +630,22 @@ func Home() string {
 	return h
 }
 
-// Name names kero's directories: "kero", or "kero-dev" for a development
+// Name names kova's directories: "kova", or "kova-dev" for a development
 // build, so that it runs a daemon, sessions and settings of its own beside
-// the installed Kero.
+// the installed Kova.
 func Name() string {
 	if mygo.IsDev() {
-		return "kero-dev"
+		return "kova-dev"
 	}
-	return "kero"
+	return "kova"
 }
 
-// Dir returns kero's directory: $KERO_HOME, else
-// ~/Library/Application Support/kero (~/.config/kero on Linux,
-// %AppData%\kero on Windows), of Name. The app, the daemon and the CLI of
+// Dir returns kova's directory: $KOVA_HOME, else
+// ~/Library/Application Support/kova (~/.config/kova on Linux,
+// %AppData%\kova on Windows), of Name. The app, the daemon and the CLI of
 // a build share it.
 func Dir() string {
-	if d := os.Getenv("KERO_HOME"); d != "" {
+	if d := os.Getenv("KOVA_HOME"); d != "" {
 		return d
 	}
 	base, err := os.UserConfigDir()
@@ -639,13 +655,13 @@ func Dir() string {
 	return filepath.Join(base, Name())
 }
 
-// SocketPath returns the daemon's socket: $KERO_SOCKET, else kerod.sock in
+// SocketPath returns the daemon's socket: $KOVA_SOCKET, else kovad.sock in
 // Dir.
 func SocketPath() string {
-	if s := os.Getenv("KERO_SOCKET"); s != "" {
+	if s := os.Getenv("KOVA_SOCKET"); s != "" {
 		return s
 	}
-	p := filepath.Join(Dir(), "kerod.sock")
+	p := filepath.Join(Dir(), "kovad.sock")
 	if len(p) > 100 {
 		// Past what a Unix socket's address holds (104 bytes on macOS):
 		// a short path of the user's, named after the directory.
@@ -653,16 +669,16 @@ func SocketPath() string {
 		h.Write([]byte(Dir()))
 		if runtime.GOOS == "windows" {
 			// Its temporary directory is the user's.
-			return filepath.Join(os.TempDir(), fmt.Sprintf("kero-%08x.sock", h.Sum32()))
+			return filepath.Join(os.TempDir(), fmt.Sprintf("kova-%08x.sock", h.Sum32()))
 		}
-		p = fmt.Sprintf("/tmp/kero-%d-%08x.sock", os.Getuid(), h.Sum32())
+		p = fmt.Sprintf("/tmp/kova-%d-%08x.sock", os.Getuid(), h.Sum32())
 	}
 	return p
 }
 
 // StopEvent names the event that asks the daemon of a pid to stop on
 // Windows, where it has no signals.
-func StopEvent(pid int) string { return fmt.Sprintf(`Local\kerod-stop-%d`, pid) }
+func StopEvent(pid int) string { return fmt.Sprintf(`Local\kovad-stop-%d`, pid) }
 
 // Ago writes how long ago a time was, as the sidebar shows it: "now",
 // "4m", "2h", "3d".
@@ -717,8 +733,11 @@ type (
 		Command []string `json:"command,omitempty"`
 		Env     []string `json:"env,omitempty"`
 		// URL makes a browser pane showing it, instead of a shell.
-		URL   string `json:"url,omitempty"`
-		After string `json:"after,omitempty"` // put it after this session
+		URL string `json:"url,omitempty"`
+		// SSHProfile opens a built-in SSH session for the saved profile ID.
+		SSHProfile    string   `json:"sshProfile,omitempty"`
+		TrustHostKeys []string `json:"trustHostKeys,omitempty"`
+		After         string   `json:"after,omitempty"` // put it after this session
 		Cols  int    `json:"cols,omitempty"`
 		Rows  int    `json:"rows,omitempty"`
 		// Worktree starts the session in a linked git worktree of its own

@@ -74,7 +74,7 @@ func TestCellPixels(t *testing.T) {
 	ask := reader(t, s, len(want))
 	s.resize(96, 28, 18, 36)
 	var ws struct{ row, col, xpixel, ypixel uint16 }
-	if err := ioctl(s.proc.master, syscall.TIOCGWINSZ, unsafe.Pointer(&ws)); err != nil {
+	if err := ioctl(s.proc.(*ptyProc).master, syscall.TIOCGWINSZ, unsafe.Pointer(&ws)); err != nil {
 		t.Fatal(err)
 	}
 	if ws.xpixel != 96*18 || ws.ypixel != 28*36 {

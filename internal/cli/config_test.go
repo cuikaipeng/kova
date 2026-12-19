@@ -26,7 +26,7 @@ func TestConfigShowSaysAnUnreadableConfiguration(t *testing.T) {
 	if err := os.Chmod(cfg, 0); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("KERO_CONFIG", cfg)
+	t.Setenv("KOVA_CONFIG", cfg)
 
 	var err error
 	out := captureStdout(t, func() { err = configCmd([]string{"show"}) })
@@ -52,7 +52,7 @@ func TestConfigShowDefaultsDoNotNeedTheConfiguration(t *testing.T) {
 	if err := os.Chmod(cfg, 0); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("KERO_CONFIG", cfg)
+	t.Setenv("KOVA_CONFIG", cfg)
 
 	out := captureStdout(t, func() {
 		if err := configCmd([]string{"show", "--defaults"}); err != nil {

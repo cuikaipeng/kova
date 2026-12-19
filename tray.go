@@ -13,12 +13,12 @@ import (
 	"kero/locales"
 )
 
-// Kero's icon in the menu bar on macOS, as Settings › General chooses
+// Kova's icon in the menu bar on macOS, as Settings › General chooses
 // (settings.AppIcons), and always in the notification area on Windows and
-// Linux. While it shows, closing the window leaves Kero running there,
+// Linux. While it shows, closing the window leaves Kova running there,
 // until the user quits; the icon opens the window again.
 
-// trayTemplate is the frog of the app's icon, black on transparent for
+// trayTemplate is the fox of the app's icon, black on transparent for
 // macOS to tint: 14 points tall in the menu bar's 18, as other apps'
 // icons are, at 2×.
 //
@@ -67,9 +67,9 @@ func (a *App) applyTray() {
 		if runtime.GOOS == "darwin" {
 			icon, template = trayTemplate, true
 		}
-		t, err := mygo.NewTray(mygo.TrayOptions{ID: "kero", Icon: icon, IconIsTemplate: template, ToolTip: mygo.App.Name(), Menu: a.trayMenu()})
+		t, err := mygo.NewTray(mygo.TrayOptions{ID: "kova", Icon: icon, IconIsTemplate: template, ToolTip: mygo.App.Name(), Menu: a.trayMenu()})
 		if err != nil {
-			log.Println("kero: tray:", err)
+			log.Println("kova: tray:", err)
 			return
 		}
 		// Windows' left click, where the right one opens the menu.

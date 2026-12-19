@@ -2,6 +2,7 @@ package main
 
 import (
 	"math"
+	"strings"
 	"time"
 
 	"github.com/egoist/mygo/plugins/terminal"
@@ -565,7 +566,26 @@ func (a *App) paneHeader(c *ui.Context, pal *palette, bar ui.TitleBar, shown flo
 			// The home directory names itself "~", which the title may
 			// already say; another machine's, as scp writes it: devbox:~/api.
 			h := a.hostOf(p.ID)
-			if dir := h.shortDir(p.WorkDir()); dir != title || h.remote() {
+			if p.IsSSH() {
+				col := pal.sshColor(p.SSH.Color, p.SSH.Name)
+				target := p.SSH.Host
+				if p.SSH.User != "" {
+					target = p.SSH.User + "@" + target
+				}
+				tip := target
+				if len(p.SSH.JumpChain) > 0 {
+					tip += " · " + locales.SshVia(strings.Join(p.SSH.JumpChain, " → "))
+				}
+				ui.Row(c.Key("ssh-where")).Shrink(2).MinWidth(0).Gap(6).AlignItems(ui.Center).Tooltip(tip).Children(func() {
+					ui.Row(c.Key("ssh-pill")).Height(18).Padding(0, 6).Radius(5).AlignItems(ui.Center).Shrink(0).
+						Background(col.Alpha(0.14)).Children(func() {
+						ui.Text(c, target).Font("monospace").FontSize(11.5).FontWeight(500).TextColor(col).SingleLine()
+					})
+					if dir := sshShortDir(p.SSH.Home, p.Dir); dir != "" {
+						ui.Text(c, dir).FontSize(13).TextColor(pal.textFaint).SingleLine().Ellipsis("…").Shrink(1).MinWidth(0)
+					}
+				})
+			} else if dir := h.shortDir(p.WorkDir()); dir != title || h.remote() {
 				if !h.remote() {
 					ui.Text(c, dir).FontSize(13).TextColor(pal.textFaint).SingleLine().Ellipsis("…").Shrink(2).MinWidth(0)
 				} else {
@@ -642,6 +662,24 @@ func (a *App) paneControls(c *ui.Context, pal *palette, s *proto.Session, p *pro
 // paneChips says what the pane is doing. With several panes the title
 // already leads with the status icon, so the chips go without (icon false).
 func (a *App) paneChips(c *ui.Context, pal *palette, p *proto.Pane, icon bool) {
+	if p.IsSSH() {
+		switch p.SSH.State {
+		case "connecting":
+			chip(c, pal, pal.chip, pal.textMuted, func() {
+				ui.Spinner(c).Size(11, 11)
+				ui.Text(c, locales.SshConnecting()).FontSize(12).SingleLine()
+			})
+			return
+		case "disconnected":
+			chip(c, pal, pal.danger.Alpha(0.1), pal.danger, func() {
+				ui.Text(c, locales.SshDisconnected()).FontSize(12).FontWeight(500).SingleLine()
+			})
+			if button(c, "reconnect-"+p.ID, locales.SshReconnect(), "", false, pal) {
+				a.reconnectSSHPane(p.ID, nil)
+			}
+			return
+		}
+	}
 	switch p.Status {
 	case proto.Waiting:
 		msg := p.Message

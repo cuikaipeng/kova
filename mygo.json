@@ -1,26 +1,22 @@
 {
-  "name": "Kero",
-  "identifier": "sh.kero",
-  "version": "2.1.36",
+  "name": "Kova",
+  "identifier": "app.kova",
+  "version": "0.1.0",
   "out": "build",
   "i18n": {
     "dir": "locales",
     "source": "en"
   },
   "updates": {
-    "publicKey": "WzJsOGNIuf6mcEqo5ff8jub+NoQQOEk4JXreLPYjgyQ=",
-    "github": "egoist/kero"
+    "publicKey": "Lvjd7RcAgvbLwdPF98vhjbc6F5zy5sowe6kNF/8PJ6M=",
+    "github": "cuikaipeng/kero"
   },
   "macos": {
-    "signingIdentity": "Developer ID Application: xinyu zeng (GJE9R5VE87)",
-    "notarize": {
-      "keychainProfile": "NOTARY"
-    },
     "entitlements": "entitlements.plist",
     "infoPlist": {
-      "NSMicrophoneUsageDescription": "A program running in Kero would like to use the microphone.",
-      "NSCameraUsageDescription": "A program running in Kero would like to use the camera.",
-      "NSAppleEventsUsageDescription": "A program running in Kero would like to control another app."
+      "NSMicrophoneUsageDescription": "A program running in Kova would like to use the microphone.",
+      "NSCameraUsageDescription": "A program running in Kova would like to use the camera.",
+      "NSAppleEventsUsageDescription": "A program running in Kova would like to control another app."
     }
   }
 }

@@ -1,11 +1,11 @@
 ---
 title: 会话与项目
-description: Kero 如何按项目组织终端会话，并让它们在 kerod 中持续运行。
+description: Kova 如何按项目组织终端会话，并让它们在 kovad 中持续运行。
 ---
 
 # 会话与项目
 
-Kero 将你的工作分为两层：项目（文件夹）包含会话（任务），每个会话都在 kerod 中持续运行，直到你关闭它。
+Kova 将你的工作分为两层：项目（文件夹）包含会话（任务），每个会话都在 kovad 中持续运行，直到你关闭它。
 
 ## 会话
 
@@ -46,48 +46,48 @@ Kero 将你的工作分为两层：项目（文件夹）包含会话（任务）
 
 ## 项目
 
-**项目**就是一个文件夹。Kero 在边栏中将会话归到各自的项目下。用 <kbd>⌘</kbd> <kbd>O</kbd> 打开项目，把文件管理器中的文件夹拖入边栏，或者让 `kero new` 根据会话的启动目录自动选择。拖放文件夹时，会为每个不重复的项目打开一个会话，已注册的文件夹会复用其项目。原生文件夹拖放始终在“这台电脑”上打开，即使选中的是远程会话。文件和无法访问的文件夹会被拒绝。在 macOS 上，`.app` 包这类文件包也会被拒绝，与“打开项目”的文件夹选择一致。
+**项目**就是一个文件夹。Kova 在边栏中将会话归到各自的项目下。用 <kbd>⌘</kbd> <kbd>O</kbd> 打开项目，把文件管理器中的文件夹拖入边栏，或者让 `kova new` 根据会话的启动目录自动选择。拖放文件夹时，会为每个不重复的项目打开一个会话，已注册的文件夹会复用其项目。原生文件夹拖放始终在“这台电脑”上打开，即使选中的是远程会话。文件和无法访问的文件夹会被拒绝。在 macOS 上，`.app` 包这类文件包也会被拒绝，与“打开项目”的文件夹选择一致。
 
 要调整项目的顺序，可以在边栏中上下拖动项目的标题，或使用其右键菜单中的**移动**：上移、下移、移到顶部或移到底部。顺序在重启后依然保留。
 
 ```sh
-kero projects            # 按边栏的顺序列出项目
-kero projects move my-app top   # 移动项目：top、bottom、up、down 或位置（1 为顶部）
-kero new -p my-app       # 按名称在某个项目中新建会话
+kova projects            # 按边栏的顺序列出项目
+kova projects move my-app top   # 移动项目：top、bottom、up、down 或位置（1 为顶部）
+kova new -p my-app       # 按名称在某个项目中新建会话
 ```
 
-## kerod
+## kovad
 
-会话运行在 **kerod** 中，这是一个由 app 按需启动的守护进程。Kero 只是 kerod 的一扇窗口：
+会话运行在 **kovad** 中，这是一个由 app 按需启动的守护进程。Kova 只是 kovad 的一扇窗口：
 
-- 退出 Kero 后，所有会话仍在运行。
-- 再次打开 Kero，所有会话都保持原样，回滚缓冲也在。
-- kerod 自身重启之后（比如重启电脑后），Kero 会在原来的目录中重新启动你的会话。设置 `restore-sessions = false` 可以关闭这一行为。
-- 为某个智能体设置好 [Kero 的技能](./agents.md#install-the-skill)后，原先运行 Claude Code、Codex、CodeBuddy Code、Pi、OMP、PiG 或 OpenCode 的窗格会接着之前的对话继续，效果与智能体自带的恢复选项相同。其他程序不会擅自重新启动：它们的窗格会回到 shell。设置 `resume-agents = false` 可以关闭这一行为。
+- 退出 Kova 后，所有会话仍在运行。
+- 再次打开 Kova，所有会话都保持原样，回滚缓冲也在。
+- kovad 自身重启之后（比如重启电脑后），Kova 会在原来的目录中重新启动你的会话。设置 `restore-sessions = false` 可以关闭这一行为。
+- 为某个智能体设置好 [Kova 的技能](./agents.md#install-the-skill)后，原先运行 Claude Code、Codex、CodeBuddy Code、Pi、OMP、PiG 或 OpenCode 的窗格会接着之前的对话继续，效果与智能体自带的恢复选项相同。其他程序不会擅自重新启动：它们的窗格会回到 shell。设置 `resume-agents = false` 可以关闭这一行为。
 
 ```sh
-kero daemon status       # kerod 是否在运行？
-kero daemon restart      # 重启它（会话会重新启动）
-kero daemon stop         # 停止它，并结束所有会话
+kova daemon status       # kovad 是否在运行？
+kova daemon restart      # 重启它（会话会重新启动）
+kova daemon stop         # 停止它，并结束所有会话
 ```
 
 <a id="past-conversations"></a>
 
 ## 过去的对话
 
-为智能体设置好 [Kero 的技能](./agents.md#install-the-skill)后，Kero 会记住在它的窗格中运行过的 Claude Code、Codex、CodeBuddy Code、Pi、OMP、PiG 和 OpenCode 对话，这样即使会话已经关闭，你也能接着继续。
+为智能体设置好 [Kova 的技能](./agents.md#install-the-skill)后，Kova 会记住在它的窗格中运行过的 Claude Code、Codex、CodeBuddy Code、Pi、OMP、PiG 和 OpenCode 对话，这样即使会话已经关闭，你也能接着继续。
 
 - <kbd>⌘</kbd> <kbd>P</kbd> 在**最近的对话**下列出最近几个，输入时也能找到更早的。
 - **会话 › 恢复对话…**（<kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>O</kbd>）列出全部。
 
-选中一个，Kero 会在它当初运行的目录和项目中、用当时会话的名字启动一个会话，并像智能体自带的恢复选项那样接着对话。如果某个窗格仍在运行这个对话，则会跳到那个窗格。对话以会话的名字显示，没有名字时显示标题：Claude Code 自己的标题、Pi 的标题，或智能体显示为窗格标题的内容。
+选中一个，Kova 会在它当初运行的目录和项目中、用当时会话的名字启动一个会话，并像智能体自带的恢复选项那样接着对话。如果某个窗格仍在运行这个对话，则会跳到那个窗格。对话以会话的名字显示，没有名字时显示标题：Claude Code 自己的标题、Pi 的标题，或智能体显示为窗格标题的内容。
 
-kerod 在状态文件旁的 `conversations.json` 中保留最近 200 个对话，每台主机各自保留自己的。
+kovad 在状态文件旁的 `conversations.json` 中保留最近 200 个对话，每台主机各自保留自己的。
 
 ```sh
-kero history             # 所有对话，最近运行的在前
-kero history login       # 与 “login” 匹配的对话
-kero resume 13b9         # 用 ID、ID 的前缀或名字恢复
+kova history             # 所有对话，最近运行的在前
+kova history login       # 与 “login” 匹配的对话
+kova resume 13b9         # 用 ID、ID 的前缀或名字恢复
 ```
 
 <a id="ended-sessions"></a>
@@ -98,4 +98,4 @@ kero resume 13b9         # 用 ID、ID 的前缀或名字恢复
 
 - 点击其中一个即可恢复，与命令面板相同。
 - 悬停并点击归档按钮，它会移到下方的**已归档**，在那里仍可恢复。再次运行时它会离开已归档。
-- 右键点击其中一个，可以恢复、归档或还原它，复制它的 ID 或文件夹，显示文件夹，或删除它（只是让 Kero 忘记）。右键点击**已结束**可全部归档，右键点击**已归档**可全部删除。
+- 右键点击其中一个，可以恢复、归档或还原它，复制它的 ID 或文件夹，显示文件夹，或删除它（只是让 Kova 忘记）。右键点击**已结束**可全部归档，右键点击**已归档**可全部删除。

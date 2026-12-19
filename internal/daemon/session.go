@@ -44,7 +44,7 @@ type pane struct {
 	// cellW and cellH are the size of a cell in pixels on the client
 	// that last resized the pane, 0 until one did.
 	cellW, cellH int
-	proc         *ptyProc
+	proc         paneProc
 	term         *terminal.Terminal
 	clients      map[*attachment]struct{}
 	// claimer is the client the user claimed the pane in last (claim), nil
@@ -86,6 +86,11 @@ type pane struct {
 	changed  chan struct{} // closed and replaced on every status change
 	// framing tells that frames for the clients are due, after output.
 	framing bool
+	// sshOSC7 and sshTitleDir track which CWD reporting mechanism a built-in
+	// SSH remote shell supports, so OSC 7 takes precedence over OSC 0/2 titles
+	// and prompt-line fallback only runs when neither is emitted.
+	sshOSC7     bool
+	sshTitleDir bool
 }
 
 // headless connects the daemon's emulator to the program: it reads
@@ -231,7 +236,7 @@ func (s *pane) start(command []string, env []string) error {
 }
 
 // pump reads the program's output until it ends.
-func (s *pane) pump(proc *ptyProc) {
+func (s *pane) pump(proc paneProc) {
 	buf := make([]byte, 64<<10)
 	for {
 		n, err := proc.Read(buf)
@@ -243,10 +248,10 @@ func (s *pane) pump(proc *ptyProc) {
 		}
 	}
 	select {
-	case <-proc.exited:
+	case <-proc.Exited():
 	case <-time.After(time.Second):
 		proc.Kill()
-		<-proc.exited
+		<-proc.Exited()
 	}
 	s.exited(proc)
 }
@@ -274,9 +279,26 @@ func (s *pane) output(p []byte) {
 
 func (s *pane) onTitle(title string) {
 	// s.mu is held (see session.mu).
+	changed := false
 	if s.info.Title != title {
 		s.info.Title = title
 		s.looked = false
+		changed = true
+	}
+	if s.info.IsSSH() && !s.sshOSC7 {
+		if raw, ok := extractSSHTitlePath(title); ok {
+			s.sshTitleDir = true
+			home := ""
+			if s.info.SSH != nil {
+				home = s.info.SSH.Home
+			}
+			if dir := resolveRemotePath(raw, home); dir != "" && dir != s.info.Dir {
+				s.info.Dir = dir
+				changed = true
+			}
+		}
+	}
+	if changed {
 		s.d.changed()
 	}
 }
@@ -363,6 +385,25 @@ func (s *pane) tick(now time.Time) bool {
 	defer s.mu.Unlock()
 	if s.closed || s.proc == nil || s.info.Status == proto.Exited {
 		return false
+	}
+	if s.info.IsSSH() {
+		changed := false
+		if !s.looked && !s.sshOSC7 && !s.sshTitleDir && s.term != nil {
+			home := ""
+			if s.info.SSH != nil {
+				home = s.info.SSH.Home
+			}
+			if raw, ok := extractSSHPromptPath(s.screen()); ok {
+				if dir := resolveRemotePath(raw, home); dir != "" && dir != s.info.Dir {
+					s.info.Dir = dir
+					changed = true
+				}
+			}
+		}
+		if s.look(now) {
+			changed = true
+		}
+		return changed
 	}
 	changed := false
 	pg := s.proc.Foreground()
@@ -756,13 +797,20 @@ func (s *pane) frame() {
 // exited ends the session as its shell exits: a shell the user exited
 // closes it, as a terminal's tab closes; one that failed stays, with its
 // output, until the user closes or restarts it.
-func (s *pane) exited(proc *ptyProc) {
+func (s *pane) exited(proc paneProc) {
 	s.mu.Lock()
 	if s.closed || s.proc != proc {
 		s.mu.Unlock()
 		return
 	}
-	code := proc.code
+	code := proc.ExitCode()
+	_, isSSHProc := proc.(*sshProc)
+	reportedSSH := false
+	if sp, ok := proc.(*sshProc); ok {
+		sp.mu.Lock()
+		reportedSSH = sp.reportedExit
+		sp.mu.Unlock()
+	}
 	s.proc = nil
 	// The terminal is the daemon's to let go of once the shell is gone:
 	// nothing else closes it, and kerod would hold one for every shell
@@ -771,14 +819,22 @@ func (s *pane) exited(proc *ptyProc) {
 	s.dropLive()
 	s.info.ExitCode = code
 	s.info.Process, s.info.Agent, s.info.Runtime, s.info.PID = "", "", "", 0
+	if s.info.SSH != nil {
+		s.info.SSH.State = "disconnected"
+	}
 	if code == 0 {
 		s.removing = true
 		s.mu.Unlock()
 		s.d.removePane(s.info.ID)
 		return
 	}
-	msg := fmt.Sprintf("\r\n\x1b[0;2m[Process exited with code %d]\x1b[0m", code)
-	s.term.Feed([]byte(msg))
+	if !isSSHProc || !reportedSSH {
+		msg := fmt.Sprintf("\r\n\x1b[0;2m[Process exited with code %d]\x1b[0m", code)
+		if isSSHProc {
+			msg = fmt.Sprintf("\r\n\x1b[0;2m[SSH disconnected (code %d) — restart pane to reconnect]\x1b[0m", code)
+		}
+		s.term.Feed([]byte(msg))
+	}
 	s.frame()
 	s.setStatus(proto.Exited)
 	if !s.viewed() {
@@ -805,12 +861,25 @@ func (s *pane) restart() error {
 		return fmt.Errorf("session %s is running", s.info.ID)
 	}
 	was := s.info
-	s.term.Feed([]byte("\r\n\x1b[0;2m[Restarted]\x1b[0m\r\n"))
+	isSSH := s.info.IsSSH()
+	if isSSH {
+		s.term.Feed([]byte("\r\n\x1b[0;2m[Reconnecting...]\x1b[0m\r\n"))
+		s.info.SSH.HostKeyPrompt = nil
+		s.info.SSH.Error = ""
+	} else {
+		s.term.Feed([]byte("\r\n\x1b[0;2m[Restarted]\x1b[0m\r\n"))
+	}
 	s.frame()
 	s.setStatus(proto.Idle)
 	s.info.Unread, s.info.Message, s.info.ExitCode = false, "", 0
 	s.mu.Unlock()
-	if err := s.start(nil, nil); err != nil {
+	var err error
+	if isSSH {
+		err = s.startSSH(nil)
+	} else {
+		err = s.start(nil, nil)
+	}
+	if err != nil {
 		s.mu.Lock()
 		s.setStatus(was.Status)
 		s.info.Since = was.Since
@@ -848,7 +917,7 @@ func (s *pane) close() {
 		proc.Close()
 		go func() {
 			select {
-			case <-proc.exited:
+			case <-proc.Exited():
 			case <-time.After(2 * time.Second):
 				proc.Kill()
 			}

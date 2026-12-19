@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"kero/internal/proto"
+	"kero/internal/sshprofile"
 )
 
 // session is a row of the sidebar: a task's panes, in a layout. d.mu
@@ -70,6 +71,15 @@ func (d *Daemon) sessionInfo(s *session) proto.Session {
 		pi := p.info
 		pi.Command = slices.Clone(pi.Command)
 		pi.Records = slices.Clone(pi.Records)
+		if p.info.SSH != nil {
+			cp := *p.info.SSH
+			cp.JumpChain = slices.Clone(cp.JumpChain)
+			if p.info.SSH.HostKeyPrompt != nil {
+				hk := *p.info.SSH.HostKeyPrompt
+				cp.HostKeyPrompt = &hk
+			}
+			pi.SSH = &cp
+		}
 		p.mu.Unlock()
 		info.Panes = append(info.Panes, pi)
 	}
@@ -257,7 +267,8 @@ func (d *Daemon) cleanDir(dir string) (string, error) {
 	return dir, nil
 }
 
-// startPane makes a pane and starts its shell; a browser's has none.
+// startPane makes a pane and starts its shell (or built-in SSH session); a
+// browser's has none.
 func (d *Daemon) startPane(sid string, p proto.CreateParams, dir string) (*pane, error) {
 	now := time.Now().UnixMilli()
 	info := proto.Pane{
@@ -266,10 +277,20 @@ func (d *Daemon) startPane(sid string, p proto.CreateParams, dir string) (*pane,
 	}
 	if p.URL != "" {
 		info.URL, info.Command = proto.BrowserURL(p.URL), nil
+	} else if p.SSHProfile != "" {
+		info.Command = nil
+		info.SSH = &proto.SSHPane{ProfileID: p.SSHProfile, State: "connecting"}
 	}
 	pn, err := newPane(d, sid, info)
 	if err != nil || pn.info.Browser() {
 		return pn, err
+	}
+	if p.SSHProfile != "" {
+		if err := pn.startSSH(p.TrustHostKeys); err != nil {
+			pn.term.Close()
+			return nil, err
+		}
+		return pn, nil
 	}
 	if err := pn.start(p.Command, p.Env); err != nil {
 		pn.term.Close()
@@ -285,36 +306,66 @@ func (d *Daemon) create(p proto.CreateParams) (proto.Session, error) {
 		// The daemon is shutting down: a session made now would go
 		// with it, and the user would hear of neither.
 		d.mu.Unlock()
-		return proto.Session{}, errors.New("kerod is shutting down")
+		return proto.Session{}, errors.New("kovad is shutting down")
 	}
 	d.mu.Unlock()
 	if p.Split != "" {
 		return d.split(p)
 	}
-	dir, err := d.cleanDir(p.Dir)
-	if err != nil {
-		return proto.Session{}, err
-	}
-	d.mu.Lock()
-	project := d.projectFor(p.Project, dir)
-	if dir == "" {
-		for _, pr := range d.projects {
-			if pr.ID == project {
-				dir = pr.Dir
+	var dir, project string
+	var name string
+	if p.SSHProfile != "" {
+		profiles, err := d.loadSSHProfiles()
+		if err != nil {
+			return proto.Session{}, err
+		}
+		prof := sshprofile.Find(profiles, p.SSHProfile)
+		if prof == nil {
+			return proto.Session{}, fmt.Errorf("SSH profile %q not found", p.SSHProfile)
+		}
+		projRef := strings.TrimSpace(p.Project)
+		if projRef == "" {
+			projRef = "SSH"
+			if prof.Group != "" {
+				projRef = "SSH · " + prof.Group
 			}
 		}
+		d.mu.Lock()
+		project = d.projectFor(projRef, "")
+		d.mu.Unlock()
+		name = strings.TrimSpace(p.Name)
+		if name == "" {
+			name = prof.EffectiveName()
+		}
+	} else {
+		var err error
+		dir, err = d.cleanDir(p.Dir)
+		if err != nil {
+			return proto.Session{}, err
+		}
+		d.mu.Lock()
+		project = d.projectFor(p.Project, dir)
+		if dir == "" {
+			for _, pr := range d.projects {
+				if pr.ID == project {
+					dir = pr.Dir
+				}
+			}
+		}
+		d.mu.Unlock()
+		name = strings.TrimSpace(p.Name)
 	}
-	d.mu.Unlock()
 	var wt *proto.Worktree
-	if p.Worktree != "" {
+	if p.Worktree != "" && p.SSHProfile == "" {
 		// In the project of the repository, where the sidebar shows it
 		// under its branch's name.
+		var err error
 		if wt, err = d.addWorktree(dir, p.Worktree, p.Base); err != nil {
 			return proto.Session{}, err
 		}
 		dir = wt.Path
 	}
-	s := &session{id: newID(), project: project, name: strings.TrimSpace(p.Name), created: time.Now().UnixMilli(), worktree: wt}
+	s := &session{id: newID(), project: project, name: name, created: time.Now().UnixMilli(), worktree: wt}
 	pn, err := d.startPane(s.id, p, dir)
 	if err != nil {
 		// The pane never started, so no session holds the worktree: it
@@ -329,7 +380,7 @@ func (d *Daemon) create(p proto.CreateParams) (proto.Session, error) {
 		d.mu.Unlock()
 		pn.close()
 		d.removeWorktree(wt)
-		return proto.Session{}, errors.New("kerod is shutting down")
+		return proto.Session{}, errors.New("kovad is shutting down")
 	}
 	i := len(d.sessions)
 	if p.After != "" {
@@ -351,7 +402,7 @@ func (d *Daemon) split(p proto.CreateParams) (proto.Session, error) {
 	d.mu.Lock()
 	if d.ending {
 		d.mu.Unlock()
-		return proto.Session{}, errors.New("kerod is shutting down")
+		return proto.Session{}, errors.New("kovad is shutting down")
 	}
 	at := d.findPaneLocked(p.Split)
 	var s *session
@@ -368,6 +419,9 @@ func (d *Daemon) split(p proto.CreateParams) (proto.Session, error) {
 	// as its shell changes directory and the clients resize it.
 	at.mu.Lock()
 	dir := at.info.Dir
+	if p.SSHProfile == "" && p.URL == "" && len(p.Command) == 0 && at.info.IsSSH() {
+		p.SSHProfile = at.info.SSH.ProfileID
+	}
 	if p.Cols == 0 {
 		// Half of the pane split, as a start: the view sets the size.
 		p.Cols, p.Rows = at.info.Cols, at.info.Rows
@@ -380,7 +434,9 @@ func (d *Daemon) split(p proto.CreateParams) (proto.Session, error) {
 	at.mu.Unlock()
 	sid, atID := s.id, at.info.ID
 	d.mu.Unlock()
-	if p.Dir != "" {
+	if p.SSHProfile != "" {
+		dir = ""
+	} else if p.Dir != "" {
 		var err error
 		if dir, err = d.cleanDir(p.Dir); err != nil {
 			return proto.Session{}, err
@@ -394,7 +450,7 @@ func (d *Daemon) split(p proto.CreateParams) (proto.Session, error) {
 	if d.ending {
 		d.mu.Unlock()
 		pn.close()
-		return proto.Session{}, errors.New("kerod is shutting down")
+		return proto.Session{}, errors.New("kovad is shutting down")
 	}
 	if !slices.Contains(d.sessions, s) {
 		d.mu.Unlock()

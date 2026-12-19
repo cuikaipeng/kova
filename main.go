@@ -33,9 +33,9 @@ import (
 func main() {
 	if len(os.Args) > 1 {
 		switch {
-		case os.Args[1] == "__kerod":
+		case os.Args[1] == "__kovad":
 			if err := daemon.Run(daemon.Options{}); err != nil {
-				fmt.Fprintln(os.Stderr, "kerod:", err)
+				fmt.Fprintln(os.Stderr, "kovad:", err)
 				os.Exit(1)
 			}
 			return
@@ -69,8 +69,8 @@ func main() {
 func runApp() {
 	// Started from a pane, as Kero Dev by `mygo dev` in the installed Kero:
 	// the pane's variables name its kerod, not this build's.
-	if os.Getenv("KERO_PANE") != "" {
-		for _, k := range []string{"KERO_SOCKET", "KERO_SESSION", "KERO_PANE"} {
+	if os.Getenv("KOVA_PANE") != "" {
+		for _, k := range []string{"KOVA_SOCKET", "KOVA_SESSION", "KOVA_PANE"} {
 			os.Unsetenv(k)
 		}
 	}
@@ -151,7 +151,7 @@ func runApp() {
 // closing it left Kero running in the menu bar or the notification area.
 func (a *App) openWindow() {
 	a.win = mygo.NewWindow(framed(mygo.WindowOptions{
-		Title:     "Kero",
+		Title:     "Kova",
 		Width:     1180,
 		Height:    760,
 		MinWidth:  560,

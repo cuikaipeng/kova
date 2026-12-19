@@ -20,10 +20,10 @@ import (
 	"kero/internal/proto"
 )
 
-// hookCmd is what an agent runs as its session starts (the hook `kero
-// skill setup` installs): it tells the agent that it runs in Kero, in
-// which session and pane, and tells kerod the agent's own session, to
-// resume after a restart. It never fails the agent: outside Kero, or on
+// hookCmd is what an agent runs as its session starts (the hook `kova
+// skill setup` installs): it tells the agent that it runs in Kova, in
+// which session and pane, and tells kovad the agent's own session, to
+// resume after a restart. It never fails the agent: outside Kova, or on
 // any trouble, it says nothing.
 func hookCmd(args []string) error {
 	agent := ""
@@ -33,7 +33,7 @@ func hookCmd(args []string) error {
 	if agent == "context" && len(args) >= 3 {
 		return contextCmd(args[1], args[2], len(args) > 3 && args[3] == "wait")
 	}
-	pane := os.Getenv("KERO_PANE")
+	pane := os.Getenv("KOVA_PANE")
 	var in struct {
 		Event   string `json:"hook_event_name"`
 		AgentID string `json:"agent_id"`   // set for Claude Code's subagents
@@ -48,14 +48,14 @@ func hookCmd(args []string) error {
 	if t := os.Getenv("CODEX_THREAD_ID"); t != "" && in.Session != "" && t != in.Session {
 		return nil // a Codex run by another agent in this pane, not the pane's
 	}
-	sid, away := os.Getenv("KERO_SESSION"), false
+	sid, away := os.Getenv("KOVA_SESSION"), false
 	c, err := client.Connect(true)
 	if err != nil {
 		c = nil
 	} else {
 		defer c.Close()
 		if in.Session != "" {
-			// kerod tells the pane: the environment may be that of
+			// kovad tells the pane: the environment may be that of
 			// another, as when Codex's app server, which panes share,
 			// runs the hook.
 			var r proto.AgentSessionResult
@@ -122,18 +122,18 @@ func contextCmd(agent, session string, wait bool) error {
 }
 
 // hookContext is what the hook tells an agent in pane, of session sid;
-// c is kerod, nil when it is unreachable. away tells an agent whose
+// c is kovad, nil when it is unreachable. away tells an agent whose
 // commands don't run in its pane, and don't have its variables.
 func hookContext(c *client.Client, pane, sid string, away bool) string {
 	var b strings.Builder
 	if away {
-		fmt.Fprintf(&b, "You are running in Kero, a terminal for coding agents: session %s, pane %s. "+
-			"The `kero` command (see the kero skill) runs things beside you, such as a dev server, tests or another agent. "+
-			"Your commands don't run in your pane and don't have its $KERO_SESSION and $KERO_PANE: give kero your pane as the target, "+
-			"as in `kero split %s --down -- npm run dev`.", sid, pane, pane)
+		fmt.Fprintf(&b, "You are running in Kova, a terminal for coding agents: session %s, pane %s. "+
+			"The `kova` command (see the kova skill) runs things beside you, such as a dev server, tests or another agent. "+
+			"Your commands don't run in your pane and don't have its $KOVA_SESSION and $KOVA_PANE: give kova your pane as the target, "+
+			"as in `kova split %s --down -- npm run dev`.", sid, pane, pane)
 	} else {
-		fmt.Fprintf(&b, "You are running in Kero, a terminal for coding agents: session %s, pane %s ($KERO_SESSION and $KERO_PANE). "+
-			"The `kero` command (see the kero skill) runs things beside you, such as a dev server, tests or another agent, "+
+		fmt.Fprintf(&b, "You are running in Kova, a terminal for coding agents: session %s, pane %s ($KOVA_SESSION and $KOVA_PANE). "+
+			"The `kova` command (see the kova skill) runs things beside you, such as a dev server, tests or another agent, "+
 			"and tells the user what you are doing.", sid, pane)
 	}
 	if c == nil {
@@ -157,46 +157,46 @@ func hookContext(c *client.Client, pane, sid string, away bool) string {
 	return b.String()
 }
 
-// integration is what kero installs in an agent, beside its skill, to
-// hook it into Kero: a hook in its settings, or a plugin of its own.
+// integration is what kova installs in an agent, beside its skill, to
+// hook it into Kova: a hook in its settings, or a plugin of its own.
 type integration interface {
-	name() string // the agent, as `kero hook` takes it
+	name() string // the agent, as `kova hook` takes it
 	path() string // where it goes
 	state() string
 	install() error
 	remove() error
 }
 
-// agentHook is a hook kero installs in an agent's settings: a SessionStart
-// command running `kero hook <agent>`.
+// agentHook is a hook kova installs in an agent's settings: a SessionStart
+// command running `kova hook <agent>`.
 type agentHook struct {
-	agent string // as `kero hook` takes it: "claude", "codebuddy", "codex"
+	agent string // as `kova hook` takes it: "claude", "codebuddy", "codex"
 	file  string // the JSON file holding the agent's hooks
 }
 
 func (h agentHook) name() string { return h.agent }
 func (h agentHook) path() string { return h.file }
 
-// kero is the kero command of Kero's own directory (package clilink),
-// which stays where it is as Kero updates.
-func kero() string {
-	exe := filepath.Join(proto.Dir(), "bin", "kero")
+// kova is the kova command of Kova's own directory (package clilink),
+// which stays where it is as Kova updates.
+func kova() string {
+	exe := filepath.Join(proto.Dir(), "bin", "kova")
 	if runtime.GOOS == "windows" {
 		exe += ".exe"
 	}
 	return exe
 }
 
-// command is the hook's command line: the kero command of Kero's own
-// directory (package clilink), which stays where it is as Kero updates.
+// command is the hook's command line: the kova command of Kova's own
+// directory (package clilink), which stays where it is as Kova updates.
 func (h agentHook) command() string {
 	if runtime.GOOS == "windows" {
 		if h.agent == "codex" {
-			return anyShell(kero()) + " hook " + h.agent
+			return anyShell(kova()) + " hook " + h.agent
 		}
-		return `"` + kero() + `" hook ` + h.agent
+		return `"` + kova() + `" hook ` + h.agent
 	}
-	return "'" + strings.ReplaceAll(kero(), "'", `'\''`) + "' hook " + h.agent
+	return "'" + strings.ReplaceAll(kova(), "'", `'\''`) + "' hook " + h.agent
 }
 
 // anyShell is a program's path on Windows as a command that each shell
@@ -216,17 +216,17 @@ func anyShell(path string) string {
 	return filepath.ToSlash(path)
 }
 
-// ours tells kero's hook commands, of this kero or another's: the
-// command of a program named kero, for this agent. A command of another
-// program that has "kero" in its name is not kero's, and the user's own
-// hook is not kero's to take away.
+// ours tells kova's hook commands, of this kova or another's: the
+// command of a program named kova, for this agent. A command of another
+// program that has "kova" in its name is not kova's, and the user's own
+// hook is not kova's to take away.
 func (h agentHook) ours(command string) bool {
 	suffix := " hook " + h.agent
 	if !strings.HasSuffix(command, suffix) {
 		return false
 	}
 	// The program the command names, without the quotes a shell reads
-	// its path in: the name of the program is what tells kero's own
+	// its path in: the name of the program is what tells kova's own
 	// command from another's.
 	program := strings.Map(func(r rune) rune {
 		if r == '"' || r == '\'' {
@@ -237,10 +237,10 @@ func (h agentHook) ours(command string) bool {
 	if i := strings.LastIndexAny(program, `/\`); i >= 0 {
 		program = program[i+1:]
 	}
-	return program == "kero" || program == "kero.exe"
+	return program == "kova" || program == "kova.exe"
 }
 
-// state is "current", "outdated" (kero's hook, of another command line),
+// state is "current", "outdated" (kova's hook, of another command line),
 // "missing", or "unreadable" (the file is there and cannot be read — as
 // JSON, or in its hooks member).
 func (h agentHook) state() string {
@@ -268,7 +268,7 @@ func (h agentHook) state() string {
 	return state
 }
 
-// each calls fn with the command of each of kero's SessionStart hooks.
+// each calls fn with the command of each of kova's SessionStart hooks.
 // An error says the file names hooks that cannot be read, which is not
 // the absence of them — the same looks edit refuses the file for.
 func (h agentHook) each(settings object, fn func(command string)) error {
@@ -298,14 +298,14 @@ func (h agentHook) each(settings object, fn func(command string)) error {
 	return nil
 }
 
-// install puts the hook in the agent's settings, in place of kero's
+// install puts the hook in the agent's settings, in place of kova's
 // others, keeping the rest of the file as it is.
 func (h agentHook) install() error {
 	linkCLI()
 	return h.edit(true)
 }
 
-// linkCLI makes the kero command that hooks and plugins run, should kerod
+// linkCLI makes the kova command that hooks and plugins run, should kovad
 // not have made it yet.
 func linkCLI() {
 	if exe, err := os.Executable(); err == nil {
@@ -319,7 +319,7 @@ func linkCLI() {
 	}
 }
 
-// remove takes kero's hooks out of the agent's settings.
+// remove takes kova's hooks out of the agent's settings.
 func (h agentHook) remove() error {
 	if _, err := os.Stat(h.file); errors.Is(err, os.ErrNotExist) {
 		return nil
@@ -348,7 +348,7 @@ func (h agentHook) edit(add bool) error {
 			return fmt.Errorf("%s: hooks.SessionStart: %w", proto.ShortDir(h.file), err)
 		}
 	}
-	// Already there, alone: nothing to do. Else drop kero's handlers, and
+	// Already there, alone: nothing to do. Else drop kova's handlers, and
 	// the groups they leave empty.
 	n, exact := 0, false
 	if err := h.each(settings, func(command string) {
@@ -405,7 +405,7 @@ func (h agentHook) edit(add bool) error {
 	return writeFileAtomic(h.file, pretty.Bytes())
 }
 
-// agentPlugin is a plugin kero installs for an agent: files of its own,
+// agentPlugin is a plugin kova installs for an agent: files of its own,
 // in a directory the agent loads plugins from.
 type agentPlugin struct {
 	agent string
@@ -429,11 +429,11 @@ func (p agentPlugin) path() string {
 	return p.dir
 }
 
-// content is a file as kero writes it: the asset, with the kero command
+// content is a file as kova writes it: the asset, with the kova command
 // it runs.
 func (p agentPlugin) content(asset string) []byte {
 	b, _ := agentAssets.ReadFile(asset)
-	b = bytes.ReplaceAll(b, []byte("__KERO__"), marshal(kero()))
+	b = bytes.ReplaceAll(b, []byte("__KOVA__"), marshal(kova()))
 	return bytes.ReplaceAll(b, []byte("__AGENT__"), marshal(p.agent))
 }
 
@@ -465,11 +465,11 @@ func (p agentPlugin) state() string {
 	return "outdated"
 }
 
-// ours tells a plugin written to run this Kero's kero command, of this
-// kero or an older one: not another Kero's, as a development build's.
+// ours tells a plugin written to run this Kova's kova command, of this
+// kova or an older one: not another Kova's, as a development build's.
 func (p agentPlugin) ours() bool {
 	for name := range p.files {
-		if b, err := os.ReadFile(filepath.Join(p.dir, name)); err == nil && bytes.Contains(b, marshal(kero())) {
+		if b, err := os.ReadFile(filepath.Join(p.dir, name)); err == nil && bytes.Contains(b, marshal(kova())) {
 			return true
 		}
 	}
@@ -501,7 +501,7 @@ func (p agentPlugin) remove() error {
 	return nil
 }
 
-// agentHooks returns what kero installs to hook agents into Kero: for
+// agentHooks returns what kova installs to hook agents into Kova: for
 // Claude Code and CodeBuddy Code, and for Codex, Pi, OMP, PiG and
 // OpenCode when they are installed (or named).
 func agentHooks(agent string) []integration {
@@ -551,10 +551,10 @@ func agentHooks(agent string) []integration {
 		{"claude", claude, agentHook{"claude", filepath.Join(claude, "settings.json")}},
 		{"codebuddy", codebuddy, agentHook{"codebuddy", filepath.Join(codebuddy, "settings.json")}},
 		{"codex", codex, agentHook{"codex", filepath.Join(codex, "hooks.json")}},
-		{"pi", pi, agentPlugin{agent: "pi", dir: filepath.Join(pi, "extensions"), files: map[string]string{"kero.ts": "agents/pi.ts"}}},
-		{"omp", omp, agentPlugin{agent: "omp", dir: filepath.Join(omp, "extensions"), files: map[string]string{"kero.ts": "agents/pi.ts"}}},
-		{"pig", pig, agentPlugin{agent: "pig", dir: filepath.Join(pig, "extensions"), files: map[string]string{"kero.ts": "agents/pi.ts"}}},
-		{"opencode", opencode, agentPlugin{agent: "opencode", dir: filepath.Join(opencode, "plugins", "kero"), own: true, files: map[string]string{
+		{"pi", pi, agentPlugin{agent: "pi", dir: filepath.Join(pi, "extensions"), files: map[string]string{"kova.ts": "agents/pi.ts"}}},
+		{"omp", omp, agentPlugin{agent: "omp", dir: filepath.Join(omp, "extensions"), files: map[string]string{"kova.ts": "agents/pi.ts"}}},
+		{"pig", pig, agentPlugin{agent: "pig", dir: filepath.Join(pig, "extensions"), files: map[string]string{"kova.ts": "agents/pi.ts"}}},
+		{"opencode", opencode, agentPlugin{agent: "opencode", dir: filepath.Join(opencode, "plugins", "kova"), own: true, files: map[string]string{
 			"package.json": "agents/opencode/package.json", "index.js": "agents/opencode/index.js", "tui.js": "agents/opencode/tui.js",
 		}}},
 	}
@@ -571,7 +571,7 @@ func agentHooks(agent string) []integration {
 				out = append(out, a.it)
 			}
 		case agent == "":
-			// Every agent that is there, and Claude Code's, which Kero
+			// Every agent that is there, and Claude Code's, which Kova
 			// talks to most.
 			if a.agent == "claude" || installed(a.dir) {
 				out = append(out, a.it)

@@ -19,25 +19,25 @@ import (
 	"kero/internal/proto"
 )
 
-// A number the CLI cannot read is a usage error: `kero read -n abc` and
-// `kero split -r abc` took it for none, and read the pane whole or
+// A number the CLI cannot read is a usage error: `kova read -n abc` and
+// `kova split -r abc` took it for none, and read the pane whole or
 // split it in half, as though the number had been said.
 func TestNumberArgsAreUsageErrors(t *testing.T) {
-	t.Setenv("KERO_CONFIG", filepath.Join(t.TempDir(), "config"))
+	t.Setenv("KOVA_CONFIG", filepath.Join(t.TempDir(), "config"))
 	sock, calls := fakeDaemon(t)
-	t.Setenv("KERO_SOCKET", sock)
+	t.Setenv("KOVA_SOCKET", sock)
 
 	// A count of lines that is no number.
 	if err := run([]string{"read", "p1", "-n", "abc"}, ""); !errors.Is(err, errUsage) {
-		t.Errorf("kero read -n abc: %v, want a usage error", err)
+		t.Errorf("kova read -n abc: %v, want a usage error", err)
 	}
 	// A ratio that is no number.
 	if err := run([]string{"split", "p1", "-r", "abc"}, ""); !errors.Is(err, errUsage) {
-		t.Errorf("kero split -r abc: %v, want a usage error", err)
+		t.Errorf("kova split -r abc: %v, want a usage error", err)
 	}
-	// A ratio out of the room's share: kerod takes it for half.
+	// A ratio out of the room's share: kovad takes it for half.
 	if err := run([]string{"split", "p1", "-r", "5"}, ""); !errors.Is(err, errUsage) {
-		t.Errorf("kero split -r 5: %v, want a usage error", err)
+		t.Errorf("kova split -r 5: %v, want a usage error", err)
 	}
 
 	// Nothing was read and nothing was split: the CLI said no before it
@@ -51,15 +51,15 @@ func TestNumberArgsAreUsageErrors(t *testing.T) {
 
 // A number the CLI can read is used as it is said.
 func TestNumberArgsAreUsed(t *testing.T) {
-	t.Setenv("KERO_CONFIG", filepath.Join(t.TempDir(), "config"))
+	t.Setenv("KOVA_CONFIG", filepath.Join(t.TempDir(), "config"))
 	sock, calls := fakeDaemon(t)
-	t.Setenv("KERO_SOCKET", sock)
+	t.Setenv("KOVA_SOCKET", sock)
 
 	if err := run([]string{"read", "p1", "-n", "40"}, ""); err != nil {
-		t.Fatalf("kero read -n 40: %v", err)
+		t.Fatalf("kova read -n 40: %v", err)
 	}
 	if err := run([]string{"split", "p1", "-r", "0.3"}, ""); err != nil {
-		t.Fatalf("kero split -r 0.3: %v", err)
+		t.Fatalf("kova split -r 0.3: %v", err)
 	}
 	got := calls()
 	if len(got) != 4 || got[0] != "state" || got[1] != "read" || got[2] != "state" || got[3] != "split" {
@@ -72,13 +72,13 @@ func TestNumberArgsAreUsed(t *testing.T) {
 // answered that it could not be written out at all, so the command
 // failed with a word of nothing instead of a usage error naming the flag.
 func TestRatioOfNaNIsAUsageError(t *testing.T) {
-	t.Setenv("KERO_CONFIG", filepath.Join(t.TempDir(), "config"))
+	t.Setenv("KOVA_CONFIG", filepath.Join(t.TempDir(), "config"))
 	sock, calls := fakeDaemon(t)
-	t.Setenv("KERO_SOCKET", sock)
+	t.Setenv("KOVA_SOCKET", sock)
 
 	for _, v := range []string{"NaN", "nan"} {
 		if err := run([]string{"split", "p1", "-r", v}, ""); !errors.Is(err, errUsage) {
-			t.Errorf("kero split -r %s: %v, want a usage error", v, err)
+			t.Errorf("kova split -r %s: %v, want a usage error", v, err)
 		}
 	}
 	for _, m := range calls() {
@@ -88,19 +88,19 @@ func TestRatioOfNaNIsAUsageError(t *testing.T) {
 	}
 }
 
-// A status the CLI cannot read is a usage error: `kero wait --for idel`
-// took it for a status, and kerod waits for a pane to have it, and none
+// A status the CLI cannot read is a usage error: `kova wait --for idel`
+// took it for a status, and kovad waits for a pane to have it, and none
 // ever does, so the wait never ended.
 func TestStatusArgsAreUsageErrors(t *testing.T) {
-	t.Setenv("KERO_CONFIG", filepath.Join(t.TempDir(), "config"))
+	t.Setenv("KOVA_CONFIG", filepath.Join(t.TempDir(), "config"))
 	sock, calls := fakeDaemon(t)
-	t.Setenv("KERO_SOCKET", sock)
+	t.Setenv("KOVA_SOCKET", sock)
 
 	if err := run([]string{"wait", "p1", "--for", "idel"}, ""); !errors.Is(err, errUsage) {
-		t.Errorf("kero wait --for idel: %v, want a usage error", err)
+		t.Errorf("kova wait --for idel: %v, want a usage error", err)
 	}
 	if err := run([]string{"wait", "p1", "--for", "working,idel"}, ""); !errors.Is(err, errUsage) {
-		t.Errorf("kero wait --for working,idel: %v, want a usage error", err)
+		t.Errorf("kova wait --for working,idel: %v, want a usage error", err)
 	}
 
 	// Nothing was waited for: the CLI said no before it asked the daemon
@@ -114,12 +114,12 @@ func TestStatusArgsAreUsageErrors(t *testing.T) {
 
 // A status the CLI can read is waited for as it is said.
 func TestStatusArgsAreUsed(t *testing.T) {
-	t.Setenv("KERO_CONFIG", filepath.Join(t.TempDir(), "config"))
+	t.Setenv("KOVA_CONFIG", filepath.Join(t.TempDir(), "config"))
 	sock, calls := fakeDaemon(t)
-	t.Setenv("KERO_SOCKET", sock)
+	t.Setenv("KOVA_SOCKET", sock)
 
 	if err := run([]string{"wait", "p1", "--for", "waiting,error"}, ""); err != nil {
-		t.Fatalf("kero wait --for waiting,error: %v", err)
+		t.Fatalf("kova wait --for waiting,error: %v", err)
 	}
 	got := calls()
 	if len(got) != 2 || got[0] != "state" || got[1] != "wait" {
@@ -127,17 +127,17 @@ func TestStatusArgsAreUsed(t *testing.T) {
 	}
 }
 
-// A timeout of less than none is a usage error: `kero wait -t -5s` took
-// it for no timeout at all, and kerod waits for the pane till it ends,
+// A timeout of less than none is a usage error: `kova wait -t -5s` took
+// it for no timeout at all, and kovad waits for the pane till it ends,
 // which is no end.
 func TestTimeoutArgsAreUsageErrors(t *testing.T) {
-	t.Setenv("KERO_CONFIG", filepath.Join(t.TempDir(), "config"))
+	t.Setenv("KOVA_CONFIG", filepath.Join(t.TempDir(), "config"))
 	sock, calls := fakeDaemon(t)
-	t.Setenv("KERO_SOCKET", sock)
+	t.Setenv("KOVA_SOCKET", sock)
 
 	for _, v := range []string{"-5s", "-5", "-0.5s"} {
 		if err := run([]string{"wait", "p1", "-t", v}, ""); !errors.Is(err, errUsage) {
-			t.Errorf("kero wait -t %s: %v, want a usage error", v, err)
+			t.Errorf("kova wait -t %s: %v, want a usage error", v, err)
 		}
 	}
 
@@ -153,14 +153,14 @@ func TestTimeoutArgsAreUsageErrors(t *testing.T) {
 // The daemon's state, which it could not give, is said: no sessions
 // would tell the user theirs were gone.
 func TestDaemonStatusSaysAFailedState(t *testing.T) {
-	t.Setenv("KERO_CONFIG", filepath.Join(t.TempDir(), "config"))
+	t.Setenv("KOVA_CONFIG", filepath.Join(t.TempDir(), "config"))
 	sock, calls := fakeDaemon(t)
-	t.Setenv("KERO_SOCKET", sock)
+	t.Setenv("KOVA_SOCKET", sock)
 	failCall(t, "state", "the state is gone")
 
 	out := captureStdout(t, func() {
 		if err := run([]string{"daemon", "status"}, ""); err != nil {
-			t.Errorf("kero daemon status: %v", err)
+			t.Errorf("kova daemon status: %v", err)
 		}
 	})
 	if !strings.Contains(out, "the state is gone") {
@@ -181,25 +181,25 @@ func TestDaemonStopSaysWhenTheServiceCannotBeChecked(t *testing.T) {
 		t.Skip("systemd's service path uses XDG_CONFIG_HOME")
 	}
 	dir := t.TempDir()
-	t.Setenv("KERO_CONFIG", filepath.Join(dir, "config"))
+	t.Setenv("KOVA_CONFIG", filepath.Join(dir, "config"))
 	configHome := filepath.Join(dir, "not-a-directory")
 	if err := os.WriteFile(configHome, []byte("file"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("XDG_CONFIG_HOME", configHome)
-	t.Setenv("KERO_SOCKET", filepath.Join(dir, "kerod.sock"))
+	t.Setenv("KOVA_SOCKET", filepath.Join(dir, "kovad.sock"))
 
 	err := run([]string{"daemon", "stop"}, "")
-	if err == nil || !strings.Contains(err.Error(), "checking kerod's service") {
+	if err == nil || !strings.Contains(err.Error(), "checking kovad's service") {
 		t.Fatalf("a failed service check read as absence: %v", err)
 	}
 }
 
-// A kerod the CLI cannot talk to fails the command, as a host's does: a
+// A kovad the CLI cannot talk to fails the command, as a host's does: a
 // script sees the same exit status either way.
 func TestDaemonStatusFailsWhenTheDaemonCannotBeReached(t *testing.T) {
-	t.Setenv("KERO_CONFIG", filepath.Join(t.TempDir(), "config"))
-	t.Setenv("KERO_SOCKET", filepath.Join(t.TempDir(), "kerod.sock"))
+	t.Setenv("KOVA_CONFIG", filepath.Join(t.TempDir(), "config"))
+	t.Setenv("KOVA_SOCKET", filepath.Join(t.TempDir(), "kovad.sock"))
 
 	var err error
 	out := captureStdout(t, func() { err = run([]string{"daemon", "status"}, "") })
@@ -207,16 +207,16 @@ func TestDaemonStatusFailsWhenTheDaemonCannotBeReached(t *testing.T) {
 	if !errors.As(err, &es) || int(es) != 4 {
 		t.Fatalf("the exit status is %v, want 4", err)
 	}
-	if !strings.Contains(out, "kerod is not running") {
+	if !strings.Contains(out, "kovad is not running") {
 		t.Errorf("no word of the daemon that is not there:\n%s", out)
 	}
 }
 
-// A socket left by a kerod that exited is not a running daemon: a refused
+// A socket left by a kovad that exited is not a running daemon: a refused
 // connection is the same absence as a socket that is not there.
 func TestDaemonStatusSaysANotListeningSocketIsNotRunning(t *testing.T) {
-	t.Setenv("KERO_CONFIG", filepath.Join(t.TempDir(), "config"))
-	sock := filepath.Join(t.TempDir(), "kerod.sock")
+	t.Setenv("KOVA_CONFIG", filepath.Join(t.TempDir(), "config"))
+	sock := filepath.Join(t.TempDir(), "kovad.sock")
 	ln, err := net.Listen("unix", sock)
 	if err != nil {
 		t.Skipf("Unix sockets are unavailable: %v", err)
@@ -225,7 +225,7 @@ func TestDaemonStatusSaysANotListeningSocketIsNotRunning(t *testing.T) {
 	if err := ln.Close(); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("KERO_SOCKET", sock)
+	t.Setenv("KOVA_SOCKET", sock)
 
 	var runErr error
 	out := captureStdout(t, func() { runErr = run([]string{"daemon", "status"}, "") })
@@ -233,32 +233,32 @@ func TestDaemonStatusSaysANotListeningSocketIsNotRunning(t *testing.T) {
 	if !errors.As(runErr, &es) || int(es) != 4 {
 		t.Fatalf("the exit status is %v, want 4", runErr)
 	}
-	if !strings.Contains(out, "kerod is not running") {
+	if !strings.Contains(out, "kovad is not running") {
 		t.Errorf("a stale socket was not reported as not running:\n%s", out)
 	}
 }
 
-// An invalid socket path cannot establish whether kerod is running.
+// An invalid socket path cannot establish whether kovad is running.
 func TestDaemonStatusSaysASocketFailure(t *testing.T) {
-	t.Setenv("KERO_CONFIG", filepath.Join(t.TempDir(), "config"))
-	t.Setenv("KERO_SOCKET", filepath.Join(t.TempDir(), strings.Repeat("x", 300)))
+	t.Setenv("KOVA_CONFIG", filepath.Join(t.TempDir(), "config"))
+	t.Setenv("KOVA_SOCKET", filepath.Join(t.TempDir(), strings.Repeat("x", 300)))
 	var err error
 	out := captureStdout(t, func() { err = run([]string{"daemon", "status"}, "") })
 	var es exitStatus
 	if !errors.As(err, &es) || int(es) != 4 {
 		t.Fatalf("the exit status is %v, want 4", err)
 	}
-	if strings.Contains(out, "not running") || !strings.Contains(out, "connecting to kerod") {
+	if strings.Contains(out, "not running") || !strings.Contains(out, "connecting to kovad") {
 		t.Errorf("socket failure was not reported: %s", out)
 	}
 }
 
-// A kerod of another version runs, and the status says so — not "not
+// A kovad of another version runs, and the status says so — not "not
 // running".
 func TestDaemonStatusSaysTheVersionDiffers(t *testing.T) {
-	t.Setenv("KERO_CONFIG", filepath.Join(t.TempDir(), "config"))
+	t.Setenv("KOVA_CONFIG", filepath.Join(t.TempDir(), "config"))
 	sock, _ := fakeDaemonOfVersion(t, proto.Version+1)
-	t.Setenv("KERO_SOCKET", sock)
+	t.Setenv("KOVA_SOCKET", sock)
 
 	var err error
 	out := captureStdout(t, func() { err = run([]string{"daemon", "status"}, "") })
@@ -274,12 +274,12 @@ func TestDaemonStatusSaysTheVersionDiffers(t *testing.T) {
 	}
 }
 
-// A kerod whose socket is there but which cannot be asked is not "not
+// A kovad whose socket is there but which cannot be asked is not "not
 // running": the failure is said, as a host's is.
 func TestDaemonStatusSaysAKerodThatCannotBeAsked(t *testing.T) {
-	t.Setenv("KERO_CONFIG", filepath.Join(t.TempDir(), "config"))
+	t.Setenv("KOVA_CONFIG", filepath.Join(t.TempDir(), "config"))
 	// It answers the dial and hangs up before its welcome.
-	t.Setenv("KERO_SOCKET", fakeDaemonThatCannotBeAsked(t, ""))
+	t.Setenv("KOVA_SOCKET", fakeDaemonThatCannotBeAsked(t, ""))
 
 	var err error
 	out := captureStdout(t, func() { err = run([]string{"daemon", "status"}, "") })
@@ -291,16 +291,16 @@ func TestDaemonStatusSaysAKerodThatCannotBeAsked(t *testing.T) {
 		t.Errorf("it says the daemon is not there while its socket is:\n%s", out)
 	}
 	if !strings.Contains(out, "cannot be asked") {
-		t.Errorf("no word of the kerod that could not be asked:\n%s", out)
+		t.Errorf("no word of the kovad that could not be asked:\n%s", out)
 	}
 }
 
-// A kerod that answers with a failure of its own says it, not "not
+// A kovad that answers with a failure of its own says it, not "not
 // running".
 func TestDaemonStatusSaysWhatTheDaemonFailedWith(t *testing.T) {
-	t.Setenv("KERO_CONFIG", filepath.Join(t.TempDir(), "config"))
+	t.Setenv("KOVA_CONFIG", filepath.Join(t.TempDir(), "config"))
 	welcome := fmt.Sprintf(`{"version":%d,"error":"the lock is held"}`, proto.Version)
-	t.Setenv("KERO_SOCKET", fakeDaemonThatCannotBeAsked(t, welcome))
+	t.Setenv("KOVA_SOCKET", fakeDaemonThatCannotBeAsked(t, welcome))
 
 	var err error
 	out := captureStdout(t, func() { err = run([]string{"daemon", "status"}, "") })
@@ -319,9 +319,9 @@ func TestDaemonStatusSaysWhatTheDaemonFailedWith(t *testing.T) {
 // A remote daemon's state, which it could not give, is said too: the
 // -H form said "0 sessions" of one it never heard from.
 func TestRemoteDaemonStatusSaysAFailedState(t *testing.T) {
-	t.Setenv("KERO_CONFIG", filepath.Join(t.TempDir(), "config"))
+	t.Setenv("KOVA_CONFIG", filepath.Join(t.TempDir(), "config"))
 	sock, _ := fakeDaemon(t)
-	t.Setenv("KERO_SOCKET", sock)
+	t.Setenv("KOVA_SOCKET", sock)
 	failCall(t, "state", "the state is gone")
 	c, err := client.ConnectVia(client.Local{NoStart: true})
 	if err != nil {
@@ -337,18 +337,18 @@ func TestRemoteDaemonStatusSaysAFailedState(t *testing.T) {
 	}
 }
 
-// fakeDaemon is a kerod that answers what the CLI asks of it, and
+// fakeDaemon is a kovad that answers what the CLI asks of it, and
 // remembers the calls it got. Its socket is the one the CLI is told of.
 func fakeDaemon(t *testing.T) (string, func() []string) {
 	return fakeDaemonOfVersion(t, proto.Version)
 }
 
-// fakeDaemonThatCannotBeAsked is a kerod whose socket is there and which
+// fakeDaemonThatCannotBeAsked is a kovad whose socket is there and which
 // answers the dial, but which cannot be asked: it hangs up before its
 // welcome, or answers with the welcome given, a failure of its own.
 func fakeDaemonThatCannotBeAsked(t *testing.T, welcome string) string {
 	t.Helper()
-	sock := filepath.Join(t.TempDir(), "kerod.sock")
+	sock := filepath.Join(t.TempDir(), "kovad.sock")
 	ln, err := net.Listen("unix", sock)
 	if err != nil {
 		t.Fatal(err)
@@ -376,10 +376,10 @@ func fakeDaemonThatCannotBeAsked(t *testing.T, welcome string) string {
 }
 
 // fakeDaemonOfVersion is fakeDaemon answering with the protocol version
-// given, as a kerod of another version would.
+// given, as a kovad of another version would.
 func fakeDaemonOfVersion(t *testing.T, version int) (string, func() []string) {
 	t.Helper()
-	sock := filepath.Join(t.TempDir(), "kerod.sock")
+	sock := filepath.Join(t.TempDir(), "kovad.sock")
 	ln, err := net.Listen("unix", sock)
 	if err != nil {
 		t.Fatal(err)
@@ -432,7 +432,7 @@ func fakeDaemonOfVersion(t *testing.T, version int) (string, func() []string) {
 	}
 }
 
-// failing is what the fake kerod answers a method with as an error, when
+// failing is what the fake kovad answers a method with as an error, when
 // it answers with one: failCall says.
 func failing(method string) (string, bool) {
 	failMu.Lock()
@@ -446,7 +446,7 @@ var (
 	failCalls = map[string]string{}
 )
 
-// failCall makes the fake kerod answer a method with an error, till the
+// failCall makes the fake kovad answer a method with an error, till the
 // test is over.
 func failCall(t *testing.T, method, msg string) {
 	t.Helper()
@@ -481,7 +481,7 @@ func captureStdout(t *testing.T, f func()) string {
 	return <-done
 }
 
-// fakeResult is what the fake kerod answers a call of the CLI with.
+// fakeResult is what the fake kovad answers a call of the CLI with.
 func fakeResult(method string) any {
 	switch method {
 	case "state":
@@ -499,12 +499,12 @@ func fakeResult(method string) any {
 }
 
 // A project that is not there is "no such target" (exit 3), as the
-// usage says, not a failure (exit 1): `kero history -p typo` told a
+// usage says, not a failure (exit 1): `kova history -p typo` told a
 // script the command failed, when it was the name that was wrong.
 func TestHistoryOfAnUnknownProjectIsNotFound(t *testing.T) {
-	t.Setenv("KERO_CONFIG", filepath.Join(t.TempDir(), "config"))
+	t.Setenv("KOVA_CONFIG", filepath.Join(t.TempDir(), "config"))
 	sock, _ := fakeDaemon(t)
-	t.Setenv("KERO_SOCKET", sock)
+	t.Setenv("KOVA_SOCKET", sock)
 	c, err := client.ConnectVia(client.Local{NoStart: true})
 	if err != nil {
 		t.Fatal(err)
@@ -512,11 +512,11 @@ func TestHistoryOfAnUnknownProjectIsNotFound(t *testing.T) {
 	defer c.Close()
 	st := proto.State{Projects: []proto.Project{{ID: "p1", Name: "demo"}}}
 	if _, err := conversations(c, st, "nope", ""); !errors.Is(err, errNotFound) {
-		t.Errorf("kero history -p nope: %v, want a not-found error", err)
+		t.Errorf("kova history -p nope: %v, want a not-found error", err)
 	}
 	// A project of a name the case differs in is the same project, and
 	// its id.
 	if list, err := conversations(c, st, "DEMO", ""); err != nil || len(list) != 0 {
-		t.Errorf("kero history -p DEMO: %v, %v conversations", err, len(list))
+		t.Errorf("kova history -p DEMO: %v, %v conversations", err, len(list))
 	}
 }

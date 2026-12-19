@@ -16,7 +16,7 @@ import (
 // cliLinks are where installCLI puts the kero command, and where Settings
 // looks for it.
 func cliLinks() []string {
-	return []string{"/usr/local/bin/kero", "/opt/homebrew/bin/kero", filepath.Join(proto.Home(), ".local/bin/kero")}
+	return []string{"/usr/local/bin/kova", "/opt/homebrew/bin/kova", filepath.Join(proto.Home(), ".local/bin/kova")}
 }
 
 // installCLI links the kero command to this executable: /usr/local/bin's
@@ -29,9 +29,9 @@ func (a *App) installCLI(fromSettings bool) {
 		return
 	}
 	go func() {
-		link := "/usr/local/bin/kero"
+		link := "/usr/local/bin/kova"
 		if runtime.GOOS != "darwin" {
-			link = filepath.Join(proto.Home(), ".local/bin/kero")
+			link = filepath.Join(proto.Home(), ".local/bin/kova")
 			os.MkdirAll(filepath.Dir(link), 0o755)
 		}
 		os.Remove(link)

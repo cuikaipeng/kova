@@ -14,7 +14,7 @@ import (
 	"kero/internal/settings"
 )
 
-// event is a change kero events reports: what kerod's states tell, the
+// event is a change kova events reports: what kovad's states tell, the
 // difference of one from the one before, or a program's notification.
 type event struct {
 	Event   string `json:"event"`
@@ -166,7 +166,7 @@ func (w *follower) take(m proto.Message, now time.Time) []event {
 	return nil
 }
 
-// eventFilter is which events kero events reports.
+// eventFilter is which events kova events reports.
 type eventFilter struct {
 	session, pane string // the target's; "" for all
 	project       string // a project's id; "" for all
@@ -222,7 +222,7 @@ func (f eventFilter) gone(e event) bool {
 }
 
 // findProject finds a project by its id, its name, or a prefix of its
-// id; a name before a prefix of another's id, as kero new -p takes it.
+// id; a name before a prefix of another's id, as kova new -p takes it.
 func findProject(st proto.State, ref string) (string, error) {
 	var named, prefixed []string
 	for _, p := range st.Projects {
@@ -248,7 +248,7 @@ func findProject(st proto.State, ref string) (string, error) {
 	return "", fmt.Errorf("%w: %q names several projects: %s", errNotFound, ref, strings.Join(ids, ", "))
 }
 
-// eventsCmd follows kerod's state, printing what changes, until the
+// eventsCmd follows kovad's state, printing what changes, until the
 // target goes, the first match with --once, or the timeout.
 func eventsCmd(c *client.Client, st proto.State, args []string) error {
 	fl, err := parse(args, map[string]string{"for": "for", "p": "project", "project": "project", "timeout": "timeout", "t": "timeout"},
@@ -279,7 +279,7 @@ func eventsCmd(c *client.Client, st proto.State, args []string) error {
 		return err
 	}
 
-	// The messages wait here, so that kerod is never kept waiting on the
+	// The messages wait here, so that kovad is never kept waiting on the
 	// output, which would cut the watch off. A state still waiting gives
 	// way to the next, whose difference tells the same but for what came
 	// and went between; the first, where watching starts from, stays.
@@ -312,9 +312,9 @@ func eventsCmd(c *client.Client, st proto.State, args []string) error {
 	if err := c.Call("watch", nil, nil); err != nil {
 		if strings.Contains(err.Error(), "unknown method") {
 			if onHost != "" {
-				return fmt.Errorf("kerod on %s is too old for kero events: update it (kero -H %s daemon update)", onHost, onHost)
+				return fmt.Errorf("kovad on %s is too old for kova events: update it (kova -H %s daemon update)", onHost, onHost)
 			}
-			return fmt.Errorf("the running kerod is too old for kero events: run `kero daemon restart` (it restarts sessions)")
+			return fmt.Errorf("the running kovad is too old for kova events: run `kova daemon restart` (it restarts sessions)")
 		}
 		return err
 	}
@@ -324,7 +324,7 @@ func eventsCmd(c *client.Client, st proto.State, args []string) error {
 		defer t.Stop()
 		expire = t.C
 	}
-	// ended is how kero events ends without a match: the target closed, or
+	// ended is how kova events ends without a match: the target closed, or
 	// the timeout passed.
 	ended := func() error {
 		if fl.set["once"] {
@@ -372,12 +372,12 @@ func eventsCmd(c *client.Client, st proto.State, args []string) error {
 			}
 		}
 		if closed {
-			return fmt.Errorf("%w: kerod went away", errUnreachable)
+			return fmt.Errorf("%w: kovad went away", errUnreachable)
 		}
 	}
 }
 
-// eventLine is an event as kero events prints it without --json.
+// eventLine is an event as kova events prints it without --json.
 func eventLine(e event) string {
 	at := time.UnixMilli(e.Time).Format("15:04:05")
 	who := e.Name

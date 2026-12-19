@@ -28,7 +28,7 @@ var mu sync.Mutex
 // KERO_HEAP_PROFILE is unset, which costs nothing to call either way.
 // The dump at the exit is the caller's, with Dump.
 func Enable() {
-	if os.Getenv("KERO_HEAP_PROFILE") == "" {
+	if os.Getenv("KOVA_HEAP_PROFILE") == "" {
 		return
 	}
 	notifySignals()
@@ -38,7 +38,7 @@ func Enable() {
 // KERO_HEAP_PROFILE is unset. It is safe to call more than once: a dump
 // replaces the files of the one before it.
 func Dump() {
-	if os.Getenv("KERO_HEAP_PROFILE") == "" {
+	if os.Getenv("KOVA_HEAP_PROFILE") == "" {
 		return
 	}
 	dumpTo(tempDir())
@@ -53,10 +53,10 @@ func dumpTo(dir string) {
 	runtime.GC()
 	base := filepath.Join(dir, fmt.Sprintf("heap-%d", os.Getpid()))
 	if err := writeProfile(base + ".pprof"); err != nil {
-		fmt.Fprintf(os.Stderr, "kero: heap profile: %v\n", err)
+		fmt.Fprintf(os.Stderr, "kova: heap profile: %v\n", err)
 	}
 	if err := writeStats(base + ".stats"); err != nil {
-		fmt.Fprintf(os.Stderr, "kero: heap stats: %v\n", err)
+		fmt.Fprintf(os.Stderr, "kova: heap stats: %v\n", err)
 	}
 }
 
@@ -70,7 +70,7 @@ func writeProfile(path string) error {
 	if err := pprof.WriteHeapProfile(f); err != nil {
 		return err
 	}
-	fmt.Fprintf(os.Stderr, "kero: heap profile written to %s\n", path)
+	fmt.Fprintf(os.Stderr, "kova: heap profile written to %s\n", path)
 	return nil
 }
 

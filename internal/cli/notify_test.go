@@ -31,12 +31,12 @@ func notifyFlags(t *testing.T, args ...string) *flags {
 // A notification goes to the pane it names, and carries the rest of the
 // words: the target the help promises is read.
 func TestNotifyTarget(t *testing.T) {
-	t.Setenv("KERO_CONFIG", filepath.Join(t.TempDir(), "config"))
+	t.Setenv("KOVA_CONFIG", filepath.Join(t.TempDir(), "config"))
 	st := notifyState()
 	for _, tc := range []struct {
 		name string
 		args []string
-		// pane: the pane the command runs in, "" outside kero.
+		// pane: the pane the command runs in, "" outside kova.
 		pane  string
 		want  string // the pane or session the notification is for
 		body  string // the message it carries
@@ -48,11 +48,11 @@ func TestNotifyTarget(t *testing.T) {
 		{"a word naming no session", []string{"hello", "world"}, "p1", "p1", "hello world", false},
 		{"a target given", []string{"--session", "web", "Need your input"}, "p1", "s2", "Need your input", false},
 		{"a target given, a word too", []string{"--session", "web", "hello", "world"}, "p1", "s2", "hello world", false},
-		{"no target outside kero", []string{"Need your input"}, "", "", "", true},
+		{"no target outside kova", []string{"Need your input"}, "", "", "", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			t.Setenv("KERO_PANE", tc.pane)
-			t.Setenv("KERO_SESSION", "")
+			t.Setenv("KOVA_PANE", tc.pane)
+			t.Setenv("KOVA_SESSION", "")
 			tg, body, err := notifyTarget(st, notifyFlags(t, tc.args...))
 			if tc.usage {
 				if !errors.Is(err, errUsage) {

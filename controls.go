@@ -314,6 +314,38 @@ func textField(c *ui.Context, key string, value *string, placeholder string, wid
 	return in
 }
 
+// passwordField edits *value in a masked password field with an inline
+// show/hide toggle button bound to *show.
+func passwordField(c *ui.Context, key string, value *string, show *bool, placeholder string, width float32, pal *palette) ui.Element {
+	var in ui.Element
+	frame := ui.Row(c.Key(key)).Cursor(ui.CursorText)
+	if width > 0 {
+		frame.Width(width)
+	} else {
+		frame.Grow(1)
+	}
+	frame.Children(func() {
+		in = ui.TextInputBase(c.Key("in"), value).Grow(1).MinWidth(0).AlignSelf(ui.Stretch).Padding(0, 4, 0, 8).FontSize(13).Placeholder(placeholder).Label(placeholder)
+		if !*show {
+			in.Password()
+		}
+		ic, tip := eyeIcon, locales.SshShowSecret()
+		if *show {
+			ic, tip = eyeOffIcon, locales.SshHideSecret()
+		}
+		b := ui.ButtonBase(c.Key("vis")).Size(22, 22).Radius(5).Center().Shrink(0).Margin(0, 3, 0, 0).TextColor(pal.textMuted).Label(tip).Tooltip(tip)
+		if b.Hovered() {
+			b.Background(pal.rowHover).TextColor(pal.text)
+		}
+		b.Children(func() { ui.Icon(c, ic).Size(13, 13) })
+		if b.Clicked() {
+			*show = !*show
+		}
+	})
+	field(c, frame, in.Focused(), pal).Padding(0)
+	return in
+}
+
 // slider sets *value between lo and hi, as macOS's slider: a thin track,
 // the accent's up to a white knob, which the pointer and the arrows move.
 // Held, the knob grows into a lens of glass that the track shows through,

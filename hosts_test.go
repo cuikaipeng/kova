@@ -181,11 +181,11 @@ func TestSidebarHostProblems(t *testing.T) {
 	a := testApp(t)
 	a.mergeState(a.local(), a.st)
 	h := withHost(t, a, "build")
-	h.conn, h.err, h.errKind = connFailed, "kero is not installed on build", remote.ErrNotInstalled
+	h.conn, h.err, h.errKind = connFailed, "kova is not installed on build", remote.ErrNotInstalled
 	tt := ui.NewTester(a.view, 1100, 700)
 	tt.Frame()
-	if !tt.HasText("Kero isn't installed on build") || !tt.HasText("Install Kero…") {
-		t.Errorf("no word of the missing Kero: %q", tt.Texts())
+	if !tt.HasText("Kova isn't installed on build") || !tt.HasText("Install Kova…") {
+		t.Errorf("no word of the missing Kova: %q", tt.Texts())
 	}
 	h.errKind = remote.ErrAuth
 	h.err = "Permission denied (publickey)."
@@ -203,7 +203,7 @@ func TestSidebarHostProblems(t *testing.T) {
 	h.conn, h.errKind = connVersion, nil
 	h.daemonApp = "1.0.0"
 	tt.Frame()
-	if !tt.HasText("Kero on build is another version") {
+	if !tt.HasText("Kova on build is another version") {
 		t.Errorf("no word of the version: %q", tt.Texts())
 	}
 }
@@ -456,7 +456,7 @@ func TestHostColorIsSaved(t *testing.T) {
 }
 
 // Dark, a remote group's tag and a remote pane's header in its host's
-// color ($KERO_SHOTS).
+// color ($KOVA_SHOTS).
 func TestSidebarFlatDarkShot(t *testing.T) {
 	a := testApp(t)
 	a.mergeState(a.local(), a.st)

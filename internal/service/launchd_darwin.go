@@ -11,8 +11,8 @@ import (
 	"kero/internal/proto"
 )
 
-// label is the agent's: sh.kero.kerod, after the app's identifier.
-func label() string { return "sh.kero." + Name() }
+// label is the agent's: app.kova.kovad, after the app's identifier.
+func label() string { return "app.kova." + Name() }
 
 func file() string {
 	home, _ := os.UserHomeDir()
@@ -26,7 +26,7 @@ func domain() string { return fmt.Sprintf("gui/%d", os.Getuid()) }
 func plist(exe string) string {
 	return fmt.Sprintf(`<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<!-- Kero's daemon, which runs the sessions: written by kero daemon install-service. -->
+<!-- Kova's daemon, which runs the sessions: written by kova daemon install-service. -->
 <plist version="1.0">
 <dict>
 	<key>Label</key>
@@ -47,7 +47,7 @@ func plist(exe string) string {
 	<string>%s</string>
 	<key>EnvironmentVariables</key>
 	<dict>
-		<key>KERO_SERVICE</key>
+		<key>KOVA_SERVICE</key>
 		<string>1</string>
 	</dict>
 </dict>

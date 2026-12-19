@@ -16,12 +16,12 @@ import (
 	"kero/internal/proto"
 )
 
-// ErrUnsupported: the system runs no services of a user's that Kero knows.
-var ErrUnsupported = errors.New("kero runs kerod as a service with systemd (Linux), launchd (macOS) or Task Scheduler (Windows)")
+// ErrUnsupported: the system runs no services of a user's that Kova knows.
+var ErrUnsupported = errors.New("kova runs kovad as a service with systemd (Linux), launchd (macOS) or Task Scheduler (Windows)")
 
-// Name is the service's name: kerod, or kerod-dev for a development
-// build (proto.Name), whose kerod is of its own.
-func Name() string { return strings.Replace(proto.Name(), "kero", "kerod", 1) }
+// Name is the service's name: kovad, or kovad-dev for a development
+// build (proto.Name), whose kovad is of its own.
+func Name() string { return strings.Replace(proto.Name(), "kova", "kovad", 1) }
 
 // Status is how the service stands.
 type Status struct {

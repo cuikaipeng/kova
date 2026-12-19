@@ -50,9 +50,10 @@ type savedPane struct {
 	// where its last turn started.
 	Agent   *proto.AgentSession `json:"agent,omitempty"`
 	Turn    *proto.Turn         `json:"turn,omitempty"`
-	Created int64               `json:"created"`
-	Cols    int                 `json:"cols"`
-	Rows    int                 `json:"rows"`
+	Created int64          `json:"created"`
+	Cols    int            `json:"cols"`
+	Rows    int            `json:"rows"`
+	SSH     *proto.SSHPane `json:"ssh,omitempty"`
 }
 
 func (d *Daemon) statePath() string { return filepath.Join(d.dir, "state.json") }
@@ -118,6 +119,14 @@ func (s *session) saved() savedSession {
 			Agent: p.info.AgentSession, Turn: p.info.Turn, Created: p.info.Created, Cols: p.info.Cols, Rows: p.info.Rows}
 		if p.info.Browser() {
 			sp.Title = p.info.Title
+		}
+		if p.info.SSH != nil {
+			cp := *p.info.SSH
+			cp.State = "disconnected"
+			cp.Error = ""
+			cp.HostKeyPrompt = nil
+			cp.JumpChain = slices.Clone(cp.JumpChain)
+			sp.SSH = &cp
 		}
 		ss.Panes = append(ss.Panes, sp)
 		p.mu.Unlock()
@@ -253,7 +262,7 @@ func (d *Daemon) restore() {
 	}
 	// The one line a restart after a crash is found by: what the
 	// predecessor left and what came back with it.
-	d.log.Printf("picked up after a previous kerod (state saved %s): %d sessions, %d panes restored", when, sessions, panes)
+	d.log.Printf("picked up after a previous kovad (state saved %s): %d sessions, %d panes restored", when, sessions, panes)
 }
 
 // restorePane starts a pane of the last daemon again, under its
@@ -266,6 +275,26 @@ func (d *Daemon) restorePane(sid string, sp savedPane, when string, resumeAgents
 			ID: sp.ID, Dir: sp.Dir, URL: sp.URL, Title: sp.Title, Status: proto.Idle, Since: now,
 			Created: sp.Created, Restored: true,
 		})
+		return p
+	}
+	if sp.SSH != nil {
+		sshInfo := *sp.SSH
+		sshInfo.State = "disconnected"
+		sshInfo.Error = ""
+		sshInfo.HostKeyPrompt = nil
+		p, err := newPane(d, sid, proto.Pane{
+			ID: sp.ID, Dir: sp.Dir, Shell: "ssh", Status: proto.Exited, Since: now,
+			Created: sp.Created, Cols: sp.Cols, Rows: sp.Rows, Restored: true, SSH: &sshInfo,
+		})
+		if err != nil {
+			d.log.Printf("restoring SSH pane %s: %v", sp.ID, err)
+			return nil
+		}
+		if h, err := os.ReadFile(d.historyPath(sp.ID)); err == nil && len(h) > 0 {
+			p.term.Feed(h)
+		}
+		p.term.Feed([]byte("\x1b[2m── SSH session restored (" + when + ") · press ⌘⇧R or click Reconnect ──\x1b[0m\r\n"))
+		p.dirty = true
 		return p
 	}
 	var command []string

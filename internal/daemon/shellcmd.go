@@ -98,11 +98,11 @@ func marksExit(shell string) bool {
 // powershellPrompt wraps PowerShell's prompt, after the profile made it:
 // it makes the process's directory the shell's location, which cd leaves
 // alone, so that the sidebar sees where the shell is (procCwd).
-const powershellPrompt = `$global:__keroPrompt=$function:prompt;` +
-	`function global:prompt{if($PWD.Provider.Name -eq 'FileSystem'){[Environment]::CurrentDirectory=$PWD.ProviderPath};& $global:__keroPrompt}`
+const powershellPrompt = `$global:__kovaPrompt=$function:prompt;` +
+	`function global:prompt{if($PWD.Provider.Name -eq 'FileSystem'){[Environment]::CurrentDirectory=$PWD.ProviderPath};& $global:__kovaPrompt}`
 
-const powershellExit = `$__keroOk=$?; $__keroCode=$LASTEXITCODE; ` +
-	`[Console]::Write("$([char]27)]133;D;$(if ($__keroOk) {0} elseif ($__keroCode) {$__keroCode} else {1})$([char]7)")`
+const powershellExit = `$__kovaOk=$?; $__kovaCode=$LASTEXITCODE; ` +
+	`[Console]::Write("$([char]27)]133;D;$(if ($__kovaOk) {0} elseif ($__kovaCode) {$__kovaCode} else {1})$([char]7)")`
 
 func powershellArgs(name string, command []string) []string {
 	script := powershellPrompt

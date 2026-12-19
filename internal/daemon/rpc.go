@@ -588,12 +588,18 @@ func (d *Daemon) call(c *controlConn, method string, raw json.RawMessage) (any, 
 		if err := decode(&p); err != nil {
 			return nil, err
 		}
+		if d.isSSHPane(p.Pane) {
+			return d.sftpList(p)
+		}
 		return fsList(p)
 
 	case "fs.stat":
 		var p proto.FSStatParams
 		if err := decode(&p); err != nil {
 			return nil, err
+		}
+		if d.isSSHPane(p.Pane) {
+			return d.sftpStat(p)
 		}
 		return fsStat(p)
 
@@ -602,12 +608,18 @@ func (d *Daemon) call(c *controlConn, method string, raw json.RawMessage) (any, 
 		if err := decode(&p); err != nil {
 			return nil, err
 		}
+		if d.isSSHPane(p.Pane) {
+			return d.sftpRead(p)
+		}
 		return fsRead(p)
 
 	case "fs.create":
 		var p proto.FSCreateParams
 		if err := decode(&p); err != nil {
 			return nil, err
+		}
+		if d.isSSHPane(p.Pane) {
+			return true, d.sftpCreate(p)
 		}
 		return true, d.fsCreate(p)
 
@@ -616,12 +628,18 @@ func (d *Daemon) call(c *controlConn, method string, raw json.RawMessage) (any, 
 		if err := decode(&p); err != nil {
 			return nil, err
 		}
+		if d.isSSHPane(p.Pane) {
+			return true, d.sftpRename(p)
+		}
 		return true, d.fsRename(p)
 
 	case "fs.delete":
 		var p proto.FSDeleteParams
 		if err := decode(&p); err != nil {
 			return nil, err
+		}
+		if d.isSSHPane(p.Pane) {
+			return true, d.sftpDelete(p)
 		}
 		return true, d.fsDelete(p)
 
@@ -630,7 +648,45 @@ func (d *Daemon) call(c *controlConn, method string, raw json.RawMessage) (any, 
 		if err := decode(&p); err != nil {
 			return nil, err
 		}
+		if d.isSSHPane(p.Pane) {
+			return d.sftpWrite(p)
+		}
 		return d.fsWrite(p)
+
+	case "sftp.upload":
+		var p proto.SFTPUploadParams
+		if err := decode(&p); err != nil {
+			return nil, err
+		}
+		return d.sftpUpload(p)
+
+	case "sftp.download":
+		var p proto.SFTPDownloadParams
+		if err := decode(&p); err != nil {
+			return nil, err
+		}
+		return d.sftpDownload(p)
+
+	case "ssh.test":
+		var p proto.SSHTestParams
+		if err := decode(&p); err != nil {
+			return nil, err
+		}
+		return d.sshTest(p)
+
+	case "ssh.trust":
+		var p proto.SSHTrustParams
+		if err := decode(&p); err != nil {
+			return nil, err
+		}
+		return true, d.sshTrust(p)
+
+	case "ssh.reconnect":
+		var p proto.SSHReconnectParams
+		if err := decode(&p); err != nil {
+			return nil, err
+		}
+		return true, d.sshReconnect(p)
 
 	case "paste.file":
 		var p proto.PasteFileParams
@@ -725,7 +781,7 @@ func (d *Daemon) browse(c *controlConn, s *pane, p proto.BrowserParams) (any, er
 		case <-c.done:
 			return nil, errors.New("canceled")
 		case <-d.quit:
-			return nil, errors.New("kerod exited")
+			return nil, errors.New("kovad exited")
 		}
 	}
 	return nil, refused
@@ -795,7 +851,7 @@ func (d *Daemon) wait(c *controlConn, s *pane, p proto.WaitParams) (any, error) 
 		case <-c.done:
 			return nil, errors.New("canceled")
 		case <-d.quit:
-			return nil, errors.New("kerod exited")
+			return nil, errors.New("kovad exited")
 		}
 	}
 }

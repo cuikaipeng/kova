@@ -8,7 +8,7 @@ import (
 
 // A report's progress is a percentage of the work it is of: a value
 // that is not one is a usage error, not a report that says nothing of
-// the work — kerod drops it, silently.
+// the work — kovad drops it, silently.
 func TestReportRefusesAProgressThatIsNoPercentage(t *testing.T) {
 	for _, v := range []string{"abc", "999", "-1", "1.5", "40%"} {
 		if err := run([]string{"report", "working", "Migrating", "--progress", v}, ""); !errors.Is(err, errUsage) {
@@ -26,13 +26,13 @@ func TestReportRefusesAProgressThatIsNoPercentage(t *testing.T) {
 	}
 }
 
-// The rest of a report's values are checked by the rule kerod reads them
+// The rest of a report's values are checked by the rule kovad reads them
 // with: an id that breaks it loses the whole report — the program's
 // status, its message and all — and a kind, an app or a progress of the
 // wrong state loses its own value, with nothing said where the report was
 // written.
 func TestReportRefusesTheValuesKerodDrops(t *testing.T) {
-	// An id kerod drops the whole report for.
+	// An id kovad drops the whole report for.
 	for _, v := range []string{
 		"a/b/c/d/e/f/g/h/i",      // nine segments
 		strings.Repeat("a", 33),  // one segment of 33

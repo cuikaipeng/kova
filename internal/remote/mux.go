@@ -164,7 +164,7 @@ func handshake(ctx context.Context, tr io.ReadWriteCloser, a Addr, o Options) (*
 	}
 	if w.Mux != proto.MuxVersion {
 		tr.Close()
-		return nil, fmt.Errorf("Kero %s on the host connects otherwise: update it, or this app", w.Host.Kero)
+		return nil, fmt.Errorf("Kova %s on the host connects otherwise: update it, or this app", w.Host.Kero)
 	}
 	var rwc io.ReadWriteCloser = buffered{br, tr, tr}
 	if w.Compress == deflate {
@@ -200,7 +200,7 @@ func readWelcome(br *bufio.Reader) (proto.MuxWelcome, error) {
 			junk = append(junk, line...)
 		}
 	}
-	return w, fmt.Errorf("the host answered what is not Kero: %q", bytes.TrimSpace(junk[:min(len(junk), 200)]))
+	return w, fmt.Errorf("the host answered what is not Kova: %q", bytes.TrimSpace(junk[:min(len(junk), 200)]))
 }
 
 // Open opens a stream: a connection to kerod, as the local socket gives.
@@ -307,9 +307,9 @@ func (s *Server) Serve(rwc io.ReadWriteCloser) error {
 	w := proto.MuxWelcome{Mux: proto.MuxVersion, Host: s.Info()}
 	switch {
 	case json.Unmarshal(line, &hello) != nil || hello.Kind != proto.KindMux:
-		w.Error = "this is Kero's remote connection: connect with Kero"
+		w.Error = "this is Kova's remote connection: connect with Kova"
 	case hello.Mux != proto.MuxVersion:
-		w.Error = fmt.Sprintf("Kero %s on %s connects otherwise than this app: update the older one", w.Host.Kero, w.Host.Hostname)
+		w.Error = fmt.Sprintf("Kova %s on %s connects otherwise than this app: update the older one", w.Host.Kero, w.Host.Hostname)
 	}
 	if w.Error == "" && slices.Contains(hello.Compress, deflate) {
 		w.Compress = deflate
@@ -374,7 +374,7 @@ func (s *Server) stream(st *yamux.Stream, mux proto.MuxHello) {
 	switch req.Kind {
 	case proto.KindRestart:
 		if s.Restart == nil {
-			reply(errors.New("this host restarts kerod otherwise"))
+			reply(errors.New("this host restarts kovad otherwise"))
 			return
 		}
 		then, err := s.Restart()
@@ -384,7 +384,7 @@ func (s *Server) stream(st *yamux.Stream, mux proto.MuxHello) {
 		}
 	case proto.KindUpdate:
 		if s.Update == nil {
-			reply(errors.New("Kero on this host updates as it was installed: update it there"))
+			reply(errors.New("Kova on this host updates as it was installed: update it there"))
 			return
 		}
 		reply(s.Update(req.App))

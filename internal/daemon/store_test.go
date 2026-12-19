@@ -164,7 +164,7 @@ func TestRestoreSaysItPickedUpAfterAPredecessor(t *testing.T) {
 		t.Fatal(err)
 	}
 	d.restore()
-	want := "picked up after a previous kerod (state saved " +
+	want := "picked up after a previous kovad (state saved " +
 		time.UnixMilli(saved.Saved).Format("Mon Jan 2 15:04") +
 		"): 1 sessions, 2 panes restored"
 	if !strings.Contains(buf.String(), want) {

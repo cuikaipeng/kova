@@ -25,12 +25,12 @@ import (
 )
 
 // splitHost takes the global -H/--host off the front of the arguments:
-// the host to act on, else $KERO_HOST, else "" for this machine; env
-// tells a host of $KERO_HOST's. Inside a pane, $KERO_HOST, which a
+// the host to act on, else $KOVA_HOST, else "" for this machine; env
+// tells a host of $KOVA_HOST's. Inside a pane, $KOVA_HOST, which a
 // shell's profile may set, gives way to the pane's own machine.
 func splitHost(args []string) (host string, env bool, rest []string, err error) {
-	if os.Getenv("KERO_PANE") == "" {
-		host = os.Getenv("KERO_HOST")
+	if os.Getenv("KOVA_PANE") == "" {
+		host = os.Getenv("KOVA_HOST")
 		env = host != ""
 	}
 	for len(args) > 0 {
@@ -38,7 +38,7 @@ func splitHost(args []string) (host string, env bool, rest []string, err error) 
 		switch {
 		case a == "-H" || a == "--host":
 			if len(args) < 2 {
-				return "", false, nil, usageErr("%s needs a host: a name of kero hosts, or an address", a)
+				return "", false, nil, usageErr("%s needs a host: a name of kova hosts, or an address", a)
 			}
 			host, env, args = args[1], false, args[2:]
 		case strings.HasPrefix(a, "--host="):
@@ -52,7 +52,7 @@ func splitHost(args []string) (host string, env bool, rest []string, err error) 
 			return host, env, args, nil
 		}
 	}
-	return "", false, nil, usageErr("kero -H <host> <command> (see kero help)")
+	return "", false, nil, usageErr("kova -H <host> <command> (see kova help)")
 }
 
 // localOnly are the commands of this machine alone, which -H takes
@@ -61,10 +61,10 @@ var localOnly = map[string]bool{"report": true, "actions": true, "skill": true, 
 	"hosts": true, "__bridge": true, "help": true, "--help": true, "-h": true}
 
 // onHost is the host the command acts on, "" for this machine: whose
-// panes $KERO_PANE and $KERO_SESSION name nothing on another.
+// panes $KOVA_PANE and $KOVA_SESSION name nothing on another.
 var onHost string
 
-// versionCmd prints the version of Kero, and of a host's.
+// versionCmd prints the version of Kova, and of a host's.
 func versionCmd(host string) error {
 	v := build.Version()
 	if v == "" {
@@ -73,7 +73,7 @@ func versionCmd(host string) error {
 	if build.Server {
 		v += ", server build"
 	}
-	fmt.Printf("kero %s (protocol %d)\n", v, proto.Version)
+	fmt.Printf("kova %s (protocol %d)\n", v, proto.Version)
 	if host == "" {
 		return nil
 	}
@@ -83,7 +83,7 @@ func versionCmd(host string) error {
 	}
 	defer rc.Close()
 	h := rc.Welcome.Host
-	fmt.Printf("%s: kero %s (protocol %d) on %s/%s\n", host, orDash(h.Kero), h.Version, h.OS, h.Arch)
+	fmt.Printf("%s: kova %s (protocol %d) on %s/%s\n", host, orDash(h.Kero), h.Version, h.OS, h.Arch)
 	return nil
 }
 
@@ -97,7 +97,7 @@ func hostAddr(host string) (string, remote.Addr, error) {
 	}
 	a, err := remote.ParseAddr(host)
 	if err != nil {
-		return "", a, fmt.Errorf("%w: %q is no host of kero hosts, nor an address: %v", errNotFound, host, err)
+		return "", a, fmt.Errorf("%w: %q is no host of kova hosts, nor an address: %v", errNotFound, host, err)
 	}
 	return a.Label(), a, nil
 }
@@ -113,14 +113,14 @@ func dialHostWithin(host string, d time.Duration) (*remote.Conn, error) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), d)
 	defer cancel()
-	c, err := remote.Dial(ctx, a, remote.Options{App: build.Version(), Client: clientName("kero CLI")})
+	c, err := remote.Dial(ctx, a, remote.Options{App: build.Version(), Client: clientName("kova CLI")})
 	if err != nil {
 		return nil, fmt.Errorf("%w: %s: %v", errUnreachable, host, err)
 	}
 	return c, nil
 }
 
-// clientName says what a client is, for kero clients on the host.
+// clientName says what a client is, for kova clients on the host.
 func clientName(what string) string {
 	h, _ := os.Hostname()
 	s := what
@@ -133,7 +133,7 @@ func clientName(what string) string {
 	return s
 }
 
-// connect opens a control connection to kerod: this machine's, started
+// connect opens a control connection to kovad: this machine's, started
 // as needed, or a host's.
 func connect(host string) (*client.Client, func(), error) { return connectWithin(host, 30*time.Second) }
 
@@ -154,14 +154,14 @@ func connectWithin(host string, d time.Duration) (*client.Client, func(), error)
 	if err != nil {
 		rc.Close()
 		if errors.Is(err, client.ErrVersion) {
-			return nil, nil, fmt.Errorf("%w: kerod on %s runs Kero %s: update it, or this one (kero -H %s daemon update)", errUnreachable, host, rc.Welcome.Host.Kero, host)
+			return nil, nil, fmt.Errorf("%w: kovad on %s runs Kova %s: update it, or this one (kova -H %s daemon update)", errUnreachable, host, rc.Welcome.Host.Kero, host)
 		}
 		return nil, nil, fmt.Errorf("%w: %s: %v", errUnreachable, host, err)
 	}
 	return c, func() { c.Close(); rc.Close() }, nil
 }
 
-// hostSessions are the sessions of a machine, for kero ls --all: Host is
+// hostSessions are the sessions of a machine, for kova ls --all: Host is
 // what -H takes to act on them, "local" for this machine.
 type hostSessions struct {
 	Host     string          `json:"host"`
@@ -171,7 +171,7 @@ type hostSessions struct {
 	state    proto.State
 }
 
-// listAll lists the sessions of this machine and of every host of kero
+// listAll lists the sessions of this machine and of every host of kova
 // hosts, asking them all at once; a host out of reach says why in place
 // of its sessions, and fails nothing.
 func listAll(asJSON bool) error {
@@ -229,16 +229,16 @@ func listAll(asJSON bool) error {
 	return nil
 }
 
-// hostDaemonState says what the kerod on the host says about itself: a
+// hostDaemonState says what the kovad on the host says about itself: a
 // state it could not read is said, not counted as none — no sessions
 // would tell the user theirs were gone.
 func hostDaemonState(c *client.Client) {
 	var st proto.State
 	if err := c.Call("state", nil, &st); err != nil {
-		fmt.Printf("kerod: its state: %v\n", err)
+		fmt.Printf("kovad: its state: %v\n", err)
 		return
 	}
-	fmt.Printf("kerod: Kero %s, pid %d, %d sessions\n", orDash(c.Welcome.App), c.Welcome.PID, len(st.Sessions))
+	fmt.Printf("kovad: Kova %s, pid %d, %d sessions\n", orDash(c.Welcome.App), c.Welcome.PID, len(st.Sessions))
 }
 
 // hostsCmd manages the hosts the app shows and -H reaches, which the
@@ -263,7 +263,7 @@ func hostsCmd(args []string) error {
 			return printJSON(set.Hosts)
 		}
 		if len(set.Hosts) == 0 {
-			fmt.Println("no hosts (add one with kero hosts add <name> <address>)")
+			fmt.Println("no hosts (add one with kova hosts add <name> <address>)")
 			return nil
 		}
 		w := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
@@ -279,7 +279,7 @@ func hostsCmd(args []string) error {
 
 	case "add":
 		if len(f.pos) != 3 {
-			return usageErr("kero hosts add <name> <address> [--remote-control]")
+			return usageErr("kova hosts add <name> <address> [--remote-control]")
 		}
 		line := f.pos[1] + "=" + f.pos[2]
 		if f.set["rc"] {
@@ -297,12 +297,12 @@ func hostsCmd(args []string) error {
 		if err := settings.Save(set); err != nil {
 			return err
 		}
-		fmt.Printf("added %s (%s): kero -H %s ls\n", h.Name, h.Addr, h.Name)
+		fmt.Printf("added %s (%s): kova -H %s ls\n", h.Name, h.Addr, h.Name)
 		return nil
 
 	case "remove", "rm":
 		if len(f.pos) != 2 {
-			return usageErr("kero hosts remove <name>")
+			return usageErr("kova hosts remove <name>")
 		}
 		h := set.Host(f.pos[1])
 		if h == nil {
@@ -314,7 +314,7 @@ func hostsCmd(args []string) error {
 
 	case "check":
 		if len(f.pos) != 2 {
-			return usageErr("kero hosts check <name|address>")
+			return usageErr("kova hosts check <name|address>")
 		}
 		start := time.Now()
 		rc, err := dialHost(f.pos[1])
@@ -329,13 +329,13 @@ func hostsCmd(args []string) error {
 		if h.Server {
 			kind = "the server build"
 		}
-		fmt.Printf("kero: %s (protocol %d), %s\n", orDash(h.Kero), h.Version, kind)
+		fmt.Printf("kova: %s (protocol %d), %s\n", orDash(h.Kero), h.Version, kind)
 		if rtt, err := rc.Ping(); err == nil {
 			fmt.Printf("round trip: %s\n", rtt.Round(100*time.Microsecond))
 		}
 		c, err := client.ConnectVia(rc)
 		if err != nil {
-			return fmt.Errorf("kerod: %w", err)
+			return fmt.Errorf("kovad: %w", err)
 		}
 		defer c.Close()
 		hostDaemonState(c)
@@ -343,7 +343,7 @@ func hostsCmd(args []string) error {
 
 	case "install":
 		if len(f.pos) != 2 {
-			return usageErr("kero hosts install <name|address> [--version v]")
+			return usageErr("kova hosts install <name|address> [--version v]")
 		}
 		_, a, err := hostAddr(f.pos[1])
 		if err != nil {
@@ -365,10 +365,10 @@ func hostsCmd(args []string) error {
 		cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 		return cmd.Run()
 	}
-	return usageErr("kero hosts ls|add|remove|check|install")
+	return usageErr("kova hosts ls|add|remove|check|install")
 }
 
-// releasedVersion is this Kero's version, to install the same on a host,
+// releasedVersion is this Kova's version, to install the same on a host,
 // "" for a development build, which installs the latest release.
 func releasedVersion() string {
 	v := build.Version()
@@ -388,7 +388,7 @@ func deleteHost(hosts []settings.Host, name string) []settings.Host {
 	return out
 }
 
-// clientsCmd lists who is connected to kerod.
+// clientsCmd lists who is connected to kovad.
 func clientsCmd(c *client.Client, args []string) error {
 	f, err := parse(args, nil, map[string]string{"json": "json"})
 	if err != nil {
@@ -410,11 +410,11 @@ func clientsCmd(c *client.Client, args []string) error {
 	return w.Flush()
 }
 
-// bridge is `kero __bridge`, which ssh or wsl.exe runs for a client on
+// bridge is `kova __bridge`, which ssh or wsl.exe runs for a client on
 // another machine: it answers the client's remote connection on its
 // standard input and output, and passes each stream on to this machine's
-// kerod, starting it as needed, as a local client would connect. It
-// speaks to kerod as any client does, so that it bridges to a kerod of
+// kovad, starting it as needed, as a local client would connect. It
+// speaks to kovad as any client does, so that it bridges to a kovad of
 // another version too, for the client to tell the user so, and to update
 // and restart it.
 func bridge(args []string) error {
@@ -443,13 +443,13 @@ func bridge(args []string) error {
 			defer s.Close()
 			conn, err := client.Local{}.Dial()
 			if err != nil {
-				b, _ := json.Marshal(proto.Welcome{Version: proto.Version, Error: "kerod: " + err.Error()})
+				b, _ := json.Marshal(proto.Welcome{Version: proto.Version, Error: "kovad: " + err.Error()})
 				s.Write(append(b, '\n'))
 				return
 			}
 			defer conn.Close()
-			// Who connects, for kero clients, in the stream's own Hello,
-			// which a kerod of any version takes.
+			// Who connects, for kova clients, in the stream's own Hello,
+			// which a kovad of any version takes.
 			var h map[string]any
 			if json.Unmarshal(hello, &h) == nil {
 				h["peer"], h["via"], h["client"] = peer, via, mux.Client
@@ -469,7 +469,7 @@ func bridge(args []string) error {
 		Closed: func() { os.Exit(0) },
 	}
 	if !info.Server && daemon.AppUpdates() {
-		// The desktop app updates itself, then kerod restarts into it.
+		// The desktop app updates itself, then kovad restarts into it.
 		info.Updates = true
 		srv.Update = func(app string) error {
 			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
@@ -478,19 +478,19 @@ func bridge(args []string) error {
 		}
 	} else if info.Updates {
 		dir := update.InstallDir()
-		// kerod starts from the install, as an update moves this one aside.
-		client.Exe = filepath.Join(dir, "kero")
+		// kovad starts from the install, as an update moves this one aside.
+		client.Exe = filepath.Join(dir, "kova")
 		srv.Update = func(app string) error {
 			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 			defer cancel()
-			// Never back to an older Kero: the app asks for its own version.
+			// Never back to an older Kova: the app asks for its own version.
 			return update.Install(ctx, app, dir, build.Version(), false)
 		}
 	}
 	return srv.Serve(stdio{})
 }
 
-// restartLocal restarts this machine's kerod into the Kero installed: its
+// restartLocal restarts this machine's kovad into the Kova installed: its
 // service's, else one this executable starts.
 func restartLocal() error {
 	installed, err := installedServiceForControl()
@@ -533,7 +533,7 @@ func (stdio) Close() error {
 	return os.Stdout.Close()
 }
 
-// serveCmd is `kero daemon serve`: kerod in the foreground, for a service
+// serveCmd is `kova daemon serve`: kovad in the foreground, for a service
 // manager, which never exits for being idle.
 func serveCmd(args []string) error {
 	var listen []string
@@ -549,7 +549,7 @@ func serveCmd(args []string) error {
 		case strings.HasPrefix(a, "--listen="):
 			listen = append(listen, strings.TrimPrefix(a, "--listen="))
 		default:
-			return usageErr("kero daemon serve [--listen tailnet://:7373]…")
+			return usageErr("kova daemon serve [--listen tailnet://:7373]…")
 		}
 	}
 	for _, l := range listen {

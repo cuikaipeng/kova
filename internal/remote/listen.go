@@ -50,7 +50,7 @@ func ParseListen(s string) (Listen, error) {
 		}
 		return Listen{Kind: "tailnet-serve", Path: u.Path}, nil
 	}
-	return Listen{}, fmt.Errorf("%q: kerod listens on tailnet://:port or tailnet-serve:///socket", s)
+	return Listen{}, fmt.Errorf("%q: kovad listens on tailnet://:port or tailnet-serve:///socket", s)
 }
 
 // ListenPort is the port a tailnet listener takes when it names none:

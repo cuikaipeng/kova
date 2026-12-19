@@ -9,10 +9,10 @@ import (
 	"kero/internal/proto"
 )
 
-const moveUsage = "kero projects move <project> <position|top|bottom|up|down>"
+const moveUsage = "kova projects move <project> <position|top|bottom|up|down>"
 
 // moveProject moves a project to another place in the order the app's
-// sidebar lists them in, which kerod keeps.
+// sidebar lists them in, which kovad keeps.
 func moveProject(c *client.Client, st proto.State, args []string) error {
 	if len(args) != 2 {
 		return usageErr(moveUsage)

@@ -11,7 +11,7 @@ import (
 // TestPaneExitHelper is run in a child test binary to give a pane a process
 // that exits normally without depending on a shell being installed.
 func TestPaneExitHelper(t *testing.T) {
-	if os.Getenv("KERO_TEST_PANE_EXIT") == "1" {
+	if os.Getenv("KOVA_TEST_PANE_EXIT") == "1" {
 		os.Exit(0)
 	}
 }
@@ -27,10 +27,10 @@ func TestRestartDuringNormalExitIsRefused(t *testing.T) {
 		s.mu.Unlock()
 		if proc != nil {
 			select {
-			case <-proc.exited:
+			case <-proc.Exited():
 			default:
 				proc.Kill()
-				<-proc.exited
+				<-proc.Exited()
 			}
 		}
 	})
@@ -44,7 +44,7 @@ func TestRestartDuringNormalExitIsRefused(t *testing.T) {
 	proc, err := startPTY(ptyOptions{
 		Path: exe,
 		Args: []string{exe, "-test.run=^TestPaneExitHelper$"},
-		Env:  append(os.Environ(), "KERO_TEST_PANE_EXIT=1"),
+		Env:  append(os.Environ(), "KOVA_TEST_PANE_EXIT=1"),
 		Cols: s.info.Cols, Rows: s.info.Rows,
 	})
 	if err != nil {
@@ -93,7 +93,7 @@ func TestRestartDuringNormalExitIsRefused(t *testing.T) {
 	if next != nil {
 		s.d.mu.Unlock()
 		next.Kill()
-		<-next.exited
+		<-next.Exited()
 		t.Fatal("the refused restart installed a process")
 	}
 

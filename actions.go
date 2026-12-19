@@ -48,6 +48,8 @@ func (a *App) run(id string, args map[string]string) {
 		a.newWorktreeSession()
 	case "project.open":
 		a.openProject()
+	case "ssh.open":
+		a.openSSHQuick()
 	case "palette.open":
 		a.openPalette()
 	case "conversation.resume":
@@ -216,6 +218,7 @@ var actionTitles = map[string]func() string{
 	"session.newHome":     locales.ActionNewSessionHome,
 	"session.newWorktree": locales.ActionNewSessionWorktree,
 	"project.open":        locales.ActionOpenProject,
+	"ssh.open":            locales.ActionSshServers,
 	"palette.open":        locales.ActionGoToSession,
 	"conversation.resume": locales.ActionResumeConversation,
 	"session.attention":   locales.ActionJumpToAttention,
@@ -294,7 +297,7 @@ func (a *App) menu() *mygo.Menu {
 	// shortcuts, so they go in a menu of Kero's there, without macOS's own.
 	kero := &mygo.MenuItem{Role: mygo.RoleAppMenu, Submenu: appMenu}
 	if runtime.GOOS != "darwin" {
-		kero = &mygo.MenuItem{Label: "Kero", Submenu: []*mygo.MenuItem{a.item("settings.open"), a.item("cli.install"), updater.MenuItem(), mygo.Separator(),
+		kero = &mygo.MenuItem{Label: "Kova", Submenu: []*mygo.MenuItem{a.item("settings.open"), a.item("cli.install"), updater.MenuItem(), mygo.Separator(),
 			{Label: locales.MenuQuit(), Accelerator: quitKeys, ToolTip: locales.MenuQuitTip(), Click: func(*mygo.MenuItem, *mygo.Window) { a.quit() }},
 			a.item("app.quitAll")}}
 	}
@@ -303,7 +306,7 @@ func (a *App) menu() *mygo.Menu {
 	return mygo.NewMenu([]*mygo.MenuItem{
 		kero,
 		{Label: locales.MenuSession(), Submenu: a.items("Session",
-			[]string{"session.new", "session.newHome", "session.newWorktree", "project.open"},
+			[]string{"session.new", "session.newHome", "session.newWorktree", "project.open", "ssh.open"},
 			[]string{"palette.open", "conversation.resume", "session.attention", "session.next", "session.previous"},
 			[]string{"session.rename", "pane.restart"},
 			[]string{"pane.close", "session.close"})},

@@ -33,8 +33,10 @@ import (
 	"kero/internal/detect"
 	"kero/internal/heapdump"
 	"kero/internal/proto"
+	"kero/internal/secret"
 	"kero/internal/settings"
 	"kero/internal/shell"
+	"kero/internal/sshprofile"
 	"kero/internal/update"
 )
 
@@ -82,6 +84,11 @@ type Daemon struct {
 	saveCh   chan struct{}
 	quit     chan struct{}
 	quitOnce sync.Once
+
+	// Optional overrides for SSH testing; nil uses the default disk/keychain stores.
+	sshProfiles   func() ([]sshprofile.Profile, error)
+	sshSecrets    secret.Store
+	sshKnownHosts string
 }
 
 // Options are how kerod runs.
@@ -127,7 +134,7 @@ func Run(opts Options) error {
 	if err := os.MkdirAll(filepath.Join(dir, "sessions"), 0o700); err != nil {
 		return err
 	}
-	logf, err := os.OpenFile(filepath.Join(dir, "kerod.log"), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
+	logf, err := os.OpenFile(filepath.Join(dir, "kovad.log"), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
 	if err != nil {
 		return err
 	}
@@ -153,7 +160,7 @@ func Run(opts Options) error {
 
 	// One daemon at a time: the lock is the daemon's while it runs. One
 	// that takes over from a kerod restarting waits for it to let go.
-	lock, err := os.OpenFile(filepath.Join(dir, "kerod.lock"), os.O_CREATE|os.O_RDWR, 0o600)
+	lock, err := os.OpenFile(filepath.Join(dir, "kovad.lock"), os.O_CREATE|os.O_RDWR, 0o600)
 	if err != nil {
 		return err
 	}
@@ -164,7 +171,7 @@ func Run(opts Options) error {
 			break
 		}
 		if os.Getenv(takeoverEnv) == "" || time.Now().After(wait) {
-			return errors.New("kerod is already running")
+			return errors.New("kovad is already running")
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
@@ -196,7 +203,7 @@ func Run(opts Options) error {
 	lg.Print("--- daemon run ---")
 	// The daemon lock stays held until Run returns. Only its owner reads or
 	// changes this marker; a rejected second daemon must leave it alone.
-	runMarker := filepath.Join(dir, "kerod.running")
+	runMarker := filepath.Join(dir, "kovad.running")
 	if _, err := os.Stat(runMarker); err == nil {
 		lg.Print("previous daemon exit was unclean")
 	} else if !os.IsNotExist(err) {
@@ -205,7 +212,7 @@ func Run(opts Options) error {
 	if err := os.WriteFile(runMarker, nil, 0o600); err != nil {
 		lg.Printf("recording daemon run: %v", err)
 	}
-	lg.Printf("kerod %d started (Kero %s, pid %d, %s)", proto.Version, build.Version(), os.Getpid(), exe)
+	lg.Printf("kovad %d started (Kova %s, pid %d, %s)", proto.Version, build.Version(), os.Getpid(), exe)
 	d.linkCLI()
 	// The listeners first: Tailscale Serve's socket takes a umask of its
 	// own, which no program kerod starts may get.
@@ -264,7 +271,7 @@ func Run(opts Options) error {
 
 // takeoverEnv tells a kerod that starts as another restarts to wait for
 // its lock.
-const takeoverEnv = "KERO_TAKEOVER"
+const takeoverEnv = "KOVA_TAKEOVER"
 
 // successor starts the kerod that follows this one, as it restarts: the
 // service's, which its manager starts again, else one of this executable,
@@ -285,7 +292,7 @@ func (d *Daemon) successor() {
 // underService reports whether a service manager runs kerod, which starts
 // it again as it exits: the unit and the agent of kero daemon
 // install-service say so.
-func underService() bool { return os.Getenv("KERO_SERVICE") == "1" }
+func underService() bool { return os.Getenv("KOVA_SERVICE") == "1" }
 
 // localPeer names the process at the other end of the socket.
 func localPeer(c net.Conn) string {
@@ -535,7 +542,7 @@ func (d *Daemon) environment(sid, pid, shell string, extra []string) []string {
 		switch {
 		case k == "CLAUDECODE", k == "TERM_PROGRAM", k == "TERM_PROGRAM_VERSION", k == "TERM_SESSION_ID",
 			k == "ITERM_SESSION_ID", k == "WINDOWID", k == "KITTY_WINDOW_ID", k == "LC_TERMINAL", k == "LC_TERMINAL_VERSION",
-			k == "KERO_SESSION", k == "KERO_PANE", k == "KERO_HOST", k == "KERO_ZDOTDIR", k == takeoverEnv, k == "KERO_SERVICE", k == "INVOCATION_ID", k == "MYGO_GHOSTTY_VT", k == "TMUX", k == "TMUX_PANE",
+			k == "KOVA_SESSION", k == "KOVA_PANE", k == "KOVA_HOST", k == "KOVA_ZDOTDIR", k == takeoverEnv, k == "KOVA_SERVICE", k == "INVOCATION_ID", k == "MYGO_GHOSTTY_VT", k == "TMUX", k == "TMUX_PANE",
 			strings.HasPrefix(k, "CLAUDE_CODE_"), strings.HasPrefix(k, "GHOSTTY_"),
 			strings.HasPrefix(k, "VSCODE_"), strings.HasPrefix(k, "__CF"), k == "XPC_SERVICE_NAME":
 			continue
@@ -560,16 +567,16 @@ func (d *Daemon) environment(sid, pid, shell string, extra []string) []string {
 	// LC_TERMINAL names kero, as iTerm2 names itself there.
 	set("TERM_PROGRAM=ghostty")
 	set("TERM_PROGRAM_VERSION=" + ghosttyVersion)
-	set("LC_TERMINAL=kero")
+	set("LC_TERMINAL=kova")
 	set(fmt.Sprintf("LC_TERMINAL_VERSION=%d", proto.Version))
-	// The shell the pane runs, not the one whoever started kerod had. On
+	// The shell the pane runs, not the one whoever started kovad had. On
 	// Windows, only a POSIX shell's: programs there take $SHELL for one.
 	if runtime.GOOS != "windows" || posixShell(shellName(shell)) {
 		set("SHELL=" + shell)
 	}
-	set("KERO_SESSION=" + sid)
-	set("KERO_PANE=" + pid)
-	set("KERO_SOCKET=" + proto.SocketPath())
+	set("KOVA_SESSION=" + sid)
+	set("KOVA_PANE=" + pid)
+	set("KOVA_SOCKET=" + proto.SocketPath())
 	if os.Getenv("LANG") == "" && os.Getenv("LC_ALL") == "" && os.Getenv("LC_CTYPE") == "" {
 		set("LANG=en_US.UTF-8")
 	}
@@ -753,7 +760,7 @@ func (d *Daemon) serveHello(conn net.Conn, r *bufio.Reader, line []byte, id iden
 	}
 	welcome := proto.Welcome{Version: proto.Version, PID: os.Getpid(), Started: d.started.UnixMilli(), App: build.Version(), Build: build.Daemon}
 	if hello.Version != proto.Version {
-		welcome.Error = fmt.Sprintf("kerod speaks protocol %d, the client %d", proto.Version, hello.Version)
+		welcome.Error = fmt.Sprintf("kovad speaks protocol %d, the client %d", proto.Version, hello.Version)
 		json.NewEncoder(conn).Encode(welcome)
 		return
 	}

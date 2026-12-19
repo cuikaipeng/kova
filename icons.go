@@ -18,7 +18,7 @@ var iconFiles embed.FS
 func glyph(name string) *ui.SVG {
 	b, err := iconFiles.ReadFile("icons/" + name + ".svg")
 	if err != nil {
-		panic("kero: no icon " + name)
+		panic("kova: no icon " + name)
 	}
 	return ui.MustParseSVG(b)
 }
@@ -65,6 +65,14 @@ var (
 	linkIcon         = glyph("f7-arrow-up-right")
 	editIcon         = glyph("f7-pencil")
 	archiveIcon      = icon(`<rect x="2" y="3" width="12" height="3" rx="1"/><path d="M3 6v6.5a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V6M6.5 9h3"/>`)
+	sshIcon          = icon(`<rect x="2" y="2.5" width="12" height="4.5" rx="1.2"/><rect x="2" y="9" width="12" height="4.5" rx="1.2"/><circle cx="4.5" cy="4.75" r="0.6" fill="currentColor" stroke="none"/><circle cx="4.5" cy="11.25" r="0.6" fill="currentColor" stroke="none"/>`)
+	uploadIcon       = icon(`<path d="M8 10.5V2.5M4.75 5.75L8 2.5l3.25 3.25M2.5 11.5v1.25A1.25 1.25 0 0 0 3.75 14h8.5a1.25 1.25 0 0 0 1.25-1.25V11.5"/>`)
+	uploadFolderIcon = icon(`<path d="M2 4.5A1.25 1.25 0 0 1 3.25 3.25h3l1.3 1.5h5.2A1.25 1.25 0 0 1 14 6v6.25a1.25 1.25 0 0 1-1.25 1.25h-9.5A1.25 1.25 0 0 1 2 12.25V4.5Z"/><path d="M8 11.25V7M6 8.85 8 7l2 1.85"/>`)
+	downloadIcon     = icon(`<path d="M8 2.5v8M4.75 7.25L8 10.5l3.25-3.25M2.5 11.5v1.25A1.25 1.25 0 0 0 3.75 14h8.5a1.25 1.25 0 0 0 1.25-1.25V11.5"/>`)
+	eyeIcon          = icon(`<path d="M1.5 8s2.5-4 6.5-4 6.5 4 6.5 4-2.5 4-6.5 4-6.5-4-6.5-4Z"/><circle cx="8" cy="8" r="1.75"/>`)
+	eyeOffIcon       = icon(`<path d="M2 2l12 12M6.7 6.7A1.75 1.75 0 0 0 9.3 9.3M4.2 4.9C2.6 6.1 1.5 8 1.5 8s2.5 4 6.5 4c1.3 0 2.5-.4 3.5-1M11.8 11.1C13.4 9.9 14.5 8 14.5 8s-2.5-4-6.5-4c-.7 0-1.4.1-2 .3"/>`)
+	homeIcon         = icon(`<path d="M2.5 7.5 8 2.5l5.5 5M4 6.5V13a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V6.5"/>`)
+	upFolderIcon     = icon(`<path d="M8 12.5v-9M4.5 7 8 3.5 11.5 7"/>`)
 )
 
 // programIcons are the logos of programs a pane may run, by the name kerod
@@ -92,6 +100,9 @@ func programIcon(p *proto.Pane) *ui.SVG {
 	if p.Browser() {
 		return globeIcon
 	}
+	if p.IsSSH() {
+		return sshIcon
+	}
 	for _, name := range []string{p.Agent, p.Process, p.Runtime} {
 		if i := programIcons[name]; i != nil {
 			return i
@@ -115,6 +126,11 @@ func programColor(pal *palette, p *proto.Pane) ui.Color {
 	switch {
 	case p.Status == proto.Exited:
 		return pal.textFaint
+	case p.IsSSH():
+		if p.SSH.State == "disconnected" {
+			return pal.textFaint
+		}
+		return pal.sshColor(p.SSH.Color, p.SSH.Name)
 	case p.Agent != "":
 		if col, ok := agentColors[p.Agent]; ok {
 			return col

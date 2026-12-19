@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// kero new starts the session in the directory the command ran from —
+// kova new starts the session in the directory the command ran from —
 // but when that directory is already gone, os.Getwd fails, and the
 // session would silently open in the home instead: a place the user did
 // not pick, with no word about it. A directory that cannot be read is
@@ -17,9 +17,9 @@ func TestNewSaysAGoneWorkingDirectory(t *testing.T) {
 		t.Skip("root can still stat a deleted cwd on some filesystems")
 	}
 	sock, calls := fakeDaemon(t)
-	t.Setenv("KERO_SOCKET", sock)
-	t.Setenv("KERO_PANE", "")
-	t.Setenv("KERO_SESSION", "")
+	t.Setenv("KOVA_SOCKET", sock)
+	t.Setenv("KOVA_PANE", "")
+	t.Setenv("KOVA_SESSION", "")
 
 	saved, err := os.Getwd()
 	if err != nil {

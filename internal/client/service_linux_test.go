@@ -17,7 +17,7 @@ func TestStartDaemonFallsBackWhenTheServiceCannotBeChecked(t *testing.T) {
 	}
 	// The unit's path is under XDG_CONFIG_HOME, which cannot be asked;
 	// the socket's folder is KERO_HOME, which can.
-	t.Setenv("KERO_HOME", t.TempDir())
+	t.Setenv("KOVA_HOME", t.TempDir())
 	t.Setenv("XDG_CONFIG_HOME", base)
 	// A kerod of the test's own is not started: true takes its place,
 	// which takes the arguments and is done.
@@ -29,7 +29,7 @@ func TestStartDaemonFallsBackWhenTheServiceCannotBeChecked(t *testing.T) {
 	if err := StartDaemon(); err != nil {
 		t.Fatalf("a service that could not be checked stopped the start: %v", err)
 	}
-	if said := logs.String(); !strings.Contains(said, "checking kerod's service") || !strings.Contains(said, "not a directory") {
+	if said := logs.String(); !strings.Contains(said, "checking kovad's service") || !strings.Contains(said, "not a directory") {
 		t.Errorf("the check's failure was not said as it was: %q", said)
 	}
 }

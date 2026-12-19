@@ -76,7 +76,7 @@
   "toastOpenConfigFailed": "Couldn’t open the configuration: {error}",
   "toastBackupUnreadable": "Couldn’t restore your unsaved edits: {error}",
   "toastPasteImageFailed": "Couldn’t paste the image: {error}. Try again, or drop the image file on the pane.",
-  "toastPasteImageDenied": "Couldn’t paste the image: Kero can’t write to {dir}. Make it writable, or drop the image file on the pane.",
+  "toastPasteImageDenied": "Couldn’t paste the image: Kova can’t write to {dir}. Make it writable, or drop the image file on the pane.",
   "toastPasteImageDiskFull": "Couldn’t paste the image: the disk is full. Free some space and try again.",
   "toastPasteClipboardUnreadable": "Couldn’t read the clipboard. Copy it again and paste.",
   "toastPasteImageUnsupported": "Couldn’t paste the image: {format} isn’t supported. Copy it as PNG or JPEG, or drop the image file on the pane.",
@@ -92,8 +92,8 @@
   "toastNothingNeedsYou": "Nothing needs you",
   "toastBackupFailed": "Couldn’t back up your unsaved edits: {error}",
   "cliInstallFailed": "Couldn’t install the command line tool",
-  "cliInstalledIn": "Installed the kero command in {dir}",
-  "cliAddedToPath": "Added the kero command to your PATH: new terminals have it",
+  "cliInstalledIn": "Installed the kova command in {dir}",
+  "cliAddedToPath": "Added the kova command to your PATH: new terminals have it",
   "notifyNeedsYouTitle": "{name} needs you",
   "notifyWaitingBody": "Waiting for your answer",
   "notifyFailedTitle": "{name} failed",
@@ -126,7 +126,7 @@
   "confirmClosePaneTitle": "Close this pane?",
   "confirmClosePaneDetail": "{process} is still running in it. Closing the pane ends it.",
   "confirmQuitAllTitle": "Quit and end all sessions?",
-  "confirmQuitAllDetail": "{count, plural, one {Kero keeps sessions running when it quits. This ends the # session, with what runs in it.} other {Kero keeps sessions running when it quits. This ends all # of them, with what runs in them.}}",
+  "confirmQuitAllDetail": "{count, plural, one {Kova keeps sessions running when it quits. This ends the # session, with what runs in it.} other {Kova keeps sessions running when it quits. This ends all # of them, with what runs in them.}}",
   "@confirmQuitAllDetail": {
     "placeholders": {
       "count": {
@@ -136,7 +136,7 @@
   },
   "confirmQuitAllAction": "End Sessions and Quit",
   "confirmEndFailedTitle": "Couldn’t end the sessions",
-  "confirmEndFailedDetail": "Kero could not end this machine’s sessions, so they keep running: {error}",
+  "confirmEndFailedDetail": "Kova could not end this machine’s sessions, so they keep running: {error}",
   "confirmRestartServiceTitle": "Restart the background service?",
   "restartEarlierVersion": "an earlier version",
   "restartRunning": "{count, plural, one {A program is running in # session} other {Programs are running in # sessions}}",
@@ -147,7 +147,7 @@
       }
     }
   },
-  "restartStaleDetail": "The service that runs your sessions is still Kero {was}, and this is Kero {version}. {running}: restarting ends them, and sessions start again where they were, with their history.",
+  "restartStaleDetail": "The service that runs your sessions is still Kova {was}, and this is Kova {version}. {running}: restarting ends them, and sessions start again where they were, with their history.",
   "@restartStaleDetail": {
     "placeholders": {
       "was": {
@@ -217,7 +217,7 @@
     }
   },
   "footerGoToIt": "Go to it",
-  "footerServiceTip": "Sessions run in kerod, in the background: they keep running when you quit kero.",
+  "footerServiceTip": "Sessions run in kovad, in the background: they keep running when you quit kova.",
   "statusConnecting": "Connecting…",
   "statusConnectingLabel": "Connecting",
   "statusDisconnected": "Disconnected",
@@ -226,12 +226,12 @@
   "statusExited": "Exited",
   "statusFailed": "Failed",
   "statusDone": "Done",
-  "updateRestartTip": "Kero was updated: restart the background service to run the new version",
-  "updatedTitle": "Kero was updated",
+  "updateRestartTip": "Kova was updated: restart the background service to run the new version",
+  "updatedTitle": "Kova was updated",
   "updatedDetail": "The background service that runs your sessions is from another version. Restart it: your sessions start again where they were, with their history.",
-  "connCantReach": "Can’t reach kerod",
+  "connCantReach": "Can’t reach kovad",
   "emptyTitle": "Start a session",
-  "emptyDetail": "Sessions keep running in the background — quit Kero and come back to everything just as you left it.",
+  "emptyDetail": "Sessions keep running in the background — quit Kova and come back to everything just as you left it.",
   "emptyForAgents": "For agents",
   "paletteSettingsPage": "Settings: {page}",
   "paletteRestartService": "Restart Background Service",
@@ -244,7 +244,7 @@
   "paletteConversations": "Recent Conversations",
   "paletteConversationsLabel": "Resume Conversation",
   "paletteConversationsPlaceholder": "Find a conversation to resume…",
-  "paletteNoConversations": "No conversations yet. Coding agents’ conversations show here once Kero’s skill is set up for them.",
+  "paletteNoConversations": "No conversations yet. Coding agents’ conversations show here once Kova’s skill is set up for them.",
   "paletteConversationRunning": "running",
   "agoNow": "now",
   "agoMinutes": "{n}m",
@@ -328,7 +328,7 @@
       }
     }
   },
-  "svcStale": " · still an earlier Kero: restart it to update",
+  "svcStale": " · still an earlier Kova: restart it to update",
   "svcRunningUnreadable": "Running (pid {pid}) for {duration} · the sessions could not be read",
   "@svcRunningUnreadable": {
     "placeholders": {
@@ -340,7 +340,7 @@
       }
     }
   },
-  "svcAnotherVersion": "Running · another version of Kero: restart it",
+  "svcAnotherVersion": "Running · another version of Kova: restart it",
   "durUnderMinute": "under a minute",
   "durMinutes": "{n} min",
   "@durMinutes": {
@@ -371,7 +371,7 @@
   "settingsSearchLabel": "Search settings",
   "settingsClearSearch": "Clear the search",
   "setSessions": "Sessions",
-  "setSessionsDetail": "Sessions keep running in the background when Kero quits; {action} ends them.",
+  "setSessionsDetail": "Sessions keep running in the background when Kova quits; {action} ends them.",
   "setNewSessionsStartIn": "New sessions start in",
   "setDirCurrent": "Current Folder",
   "setDirProject": "Project",
@@ -394,27 +394,27 @@
   "setFocusFollowsMouseDetail": "A pane takes the focus when the pointer moves into it, without a click.",
   "setAskBeforeClosing": "Ask before closing a running program",
   "setAskBeforeClosingDetail": "When a pane or session you close has a program other than the shell running.",
-  "setQuitEndsSessions": "End sessions when Kero quits",
-  "setQuitEndsSessionsDetail": "Quitting also ends this machine's sessions and stops kerod. It asks first while a program still runs.",
+  "setQuitEndsSessions": "End sessions when Kova quits",
+  "setQuitEndsSessionsDetail": "Quitting also ends this machine's sessions and stops kovad. It asks first while a program still runs.",
   "setRestoreSessions": "Restore sessions after a restart",
   "setRestoreSessionsDetail": "If the background service stops, as when the Mac restarts, sessions start again in their folders, under their history.",
   "setResumeAgents": "Resume agents",
-  "setResumeAgentsDetail": "Claude Code, Codex, Pi and OpenCode pick up their conversation where it was, once Kero’s skill is set up for them in Agents.",
+  "setResumeAgentsDetail": "Claude Code, Codex, Pi and OpenCode pick up their conversation where it was, once Kova’s skill is set up for them in Agents.",
   "setStartup": "Startup",
-  "setOpenAtLogin": "Open Kero at login",
+  "setOpenAtLogin": "Open Kova at login",
   "setLoginFailed": "Couldn’t change it: {error}",
   "setAppIcon": "Show app icon",
   "setAppIconBoth": "Dock and menu bar",
   "setAppIconDock": "Dock only",
   "setAppIconMenuBar": "Menu bar only",
-  "setAppIconDetail": "Closing the window keeps Kero running in the menu bar.",
+  "setAppIconDetail": "Closing the window keeps Kova running in the menu bar.",
   "awakeTitle": "Keep computer awake",
   "awakeOff": "Off",
   "awakeOn": "Always",
   "awakeAgents": "While agents work",
-  "awakeDetail": "Kero keeps this computer from sleeping as long as it runs, or while an agent on it works. On battery, closing a Mac’s lid still puts it to sleep.",
+  "awakeDetail": "Kova keeps this computer from sleeping as long as it runs, or while an agent on it works. On battery, closing a Mac’s lid still puts it to sleep.",
   "awakeDisplay": "Keep display on",
-  "awakeDisplayDetail": "While Kero keeps this computer awake, the display stays on too, for agents that look at the screen.",
+  "awakeDisplayDetail": "While Kova keeps this computer awake, the display stays on too, for agents that look at the screen.",
   "trayOpen": "Open {app}",
   "setVersionNoUpdate": " · this copy can’t update itself",
   "setVersionNotChecked": " · not checked yet",
@@ -423,9 +423,9 @@
   "setVersion": "Version",
   "setCheckForUpdates": "Check for Updates",
   "setAutoCheck": "Check for updates automatically",
-  "setAutoCheckDetail": "Once a day, while Kero is open.",
+  "setAutoCheckDetail": "Once a day, while Kova is open.",
   "setAutoInstall": "Download and install updates automatically",
-  "setAutoInstallDetail": "They take effect the next time Kero opens.",
+  "setAutoInstallDetail": "They take effect the next time Kova opens.",
   "setAppearance": "Appearance",
   "setThemeSystem": "System",
   "setThemeLight": "Light",
@@ -449,7 +449,7 @@
   "bgPlain": "Plain",
   "setText": "Text",
   "setFont": "Font",
-  "setFontDetail": "JetBrains Mono with Nerd Fonts’ icons comes with Kero. Any installed monospaced font works; names separated by commas are tried in order.",
+  "setFontDetail": "JetBrains Mono with Nerd Fonts’ icons comes with Kova. Any installed monospaced font works; names separated by commas are tried in order.",
   "setFontSystem": "System",
   "setUseFont": "Use “{name}”",
   "setSize": "Size",
@@ -514,7 +514,7 @@
   "setScrollback": "Scrollback",
   "setScrollbackDetail": "How much output each pane keeps, also while no window shows it.",
   "setEnvironment": "Environment",
-  "setEnvironmentDetail": "Added to every pane’s, over what kero sets (TERM, KERO_SESSION…).",
+  "setEnvironmentDetail": "Added to every pane’s, over what kova sets (TERM, KOVA_SESSION…).",
   "setNotifyUnpackaged": "This build can’t post notifications: macOS shows those of packaged apps only.",
   "setNotifyWhen": "Notify me when",
   "setNotifyWaiting": "A session needs me",
@@ -537,30 +537,30 @@
   "setNotifyError": "Couldn’t notify: {error}",
   "setRemoteControl": "Remote Control",
   "setRemoteControlRow": "Let commands drive this window",
-  "setRemoteControlDetail": "kero do and kero focus run the app’s actions, as its menus do: splitting, switching sessions, opening the palette. kero browser clicks, types and reads in browser panes.",
+  "setRemoteControlDetail": "kova do and kova focus run the app’s actions, as its menus do: splitting, switching sessions, opening the palette. kova browser clicks, types and reads in browser panes.",
   "setCli": "Command line tool",
-  "setCliDetail": "Inside Kero, every pane has the kero command on its PATH already.",
-  "setCliNotInstalled": "Not installed: other terminals don’t know the kero command.",
-  "setCliRow": "kero in your terminal",
+  "setCliDetail": "Inside Kova, every pane has the kova command on its PATH already.",
+  "setCliNotInstalled": "Not installed: other terminals don’t know the kova command.",
+  "setCliRow": "kova in your terminal",
   "setSkills": "Skills for agents",
   "setSkillsDetail": "Teaches agents to start sessions and panes, drive them, wait for them and report their status, and tells them, as they start, which session they’re in.",
   "setSkillInstalled": "Installed",
-  "setSkillOutdated": "Installed, from an older Kero",
+  "setSkillOutdated": "Installed, from an older Kova",
   "setSkillMissing": "Not installed",
   "setSkillUnreadable": "Cannot be read",
   "setProgramStatus": "Program status",
   "setProgramStatusDetail": "Programs report what they do with OSC 7501, Superlogical’s program status protocol: the sidebar shows it, and notifies you.",
   "setConfiguration": "Configuration",
-  "setConfigurationDetail": "Every setting here is a line of this file, as Ghostty’s: edit it in any editor, and what you save applies at once. kero config show lists every key.",
+  "setConfigurationDetail": "Every setting here is a line of this file, as Ghostty’s: edit it in any editor, and what you save applies at once. kova config show lists every key.",
   "setConfigFile": "Config file",
   "setBackgroundService": "Background service",
-  "setBackgroundServiceDetail": "kerod runs your sessions: quitting kero leaves it running.",
+  "setBackgroundServiceDetail": "kovad runs your sessions: quitting kova leaves it running.",
   "setLog": "Log",
   "setData": "Data",
   "setDataDetail": "Settings, sessions and their scrollback.",
   "setFolder": "Folder",
   "setReset": "Reset all settings",
-  "setResetDetail": "Back to how Kero comes, shortcuts included.",
+  "setResetDetail": "Back to how Kova comes, shortcuts included.",
   "setResetButton": "Reset…",
   "setResetTitle": "Reset all settings?",
   "setResetConfirmDetail": "Your sessions stay.",
@@ -696,7 +696,7 @@
   "pageBrowser": "Browser",
   "setAdBlocking": "Ad blocking",
   "setBlockAds": "Block ads",
-  "setBlockAdsDetail": "Blocks ads and trackers with filter lists, which Kero downloads and keeps up to date.",
+  "setBlockAdsDetail": "Blocks ads and trackers with filter lists, which Kova downloads and keeps up to date.",
   "setAdListEasylist": "Ads, the list most blockers start from.",
   "setAdListEasyprivacy": "Trackers and analytics.",
   "setAdListPeterLowe": "Ad and tracker servers, by their domains.",
@@ -763,7 +763,7 @@
       }
     }
   },
-  "hostNotInstalled": "Kero isn't installed on {host}",
+  "hostNotInstalled": "Kova isn't installed on {host}",
   "@hostNotInstalled": {
     "placeholders": {
       "host": {
@@ -779,7 +779,7 @@
       }
     }
   },
-  "hostAuthHint": "Kero signs in with your SSH keys and agent, and never asks for a password. To trust a host's key, run ssh {address} once in a terminal.",
+  "hostAuthHint": "Kova signs in with your SSH keys and agent, and never asks for a password. To trust a host's key, run ssh {address} once in a terminal.",
   "@hostAuthHint": {
     "placeholders": {
       "address": {
@@ -787,7 +787,7 @@
       }
     }
   },
-  "hostAbout": "Kero {version} on {platform} · {hostname}, as {user}",
+  "hostAbout": "Kova {version} on {platform} · {hostname}, as {user}",
   "@hostAbout": {
     "placeholders": {
       "version": {
@@ -804,7 +804,7 @@
       }
     }
   },
-  "hostConnected": "Connected: Kero {version} on {platform} · {hostname}, as {user}",
+  "hostConnected": "Connected: Kova {version} on {platform} · {hostname}, as {user}",
   "@hostConnected": {
     "placeholders": {
       "version": {
@@ -849,8 +849,8 @@
       }
     }
   },
-  "hostInstall": "Install Kero…",
-  "hostInstalling": "Installing Kero on {host}…",
+  "hostInstall": "Install Kova…",
+  "hostInstalling": "Installing Kova on {host}…",
   "@hostInstalling": {
     "placeholders": {
       "host": {
@@ -858,7 +858,7 @@
       }
     }
   },
-  "hostInstalled": "Installed Kero on {host}",
+  "hostInstalled": "Installed Kova on {host}",
   "@hostInstalled": {
     "placeholders": {
       "host": {
@@ -866,7 +866,7 @@
       }
     }
   },
-  "hostInstallFailed": "Couldn't install Kero on {host}: {error}",
+  "hostInstallFailed": "Couldn't install Kova on {host}: {error}",
   "@hostInstallFailed": {
     "placeholders": {
       "host": {
@@ -877,7 +877,7 @@
       }
     }
   },
-  "hostUpdateAction": "Update Kero on {host}…",
+  "hostUpdateAction": "Update Kova on {host}…",
   "@hostUpdateAction": {
     "placeholders": {
       "host": {
@@ -885,7 +885,7 @@
       }
     }
   },
-  "hostUpdateTitle": "Update Kero on {host} to {version}?",
+  "hostUpdateTitle": "Update Kova on {host} to {version}?",
   "@hostUpdateTitle": {
     "placeholders": {
       "host": {
@@ -896,7 +896,7 @@
       }
     }
   },
-  "hostUpdateDetail": "Kero then restarts its service on {host}. Sessions there start again where they were, with their history, and the programs running in them end.",
+  "hostUpdateDetail": "Kova then restarts its service on {host}. Sessions there start again where they were, with their history, and the programs running in them end.",
   "@hostUpdateDetail": {
     "placeholders": {
       "host": {
@@ -904,7 +904,7 @@
       }
     }
   },
-  "hostUpdateAppDetail": "The Kero app on {host} updates and relaunches, then restarts its service. Sessions there start again where they were, with their history, and the programs running in them end.",
+  "hostUpdateAppDetail": "The Kova app on {host} updates and relaunches, then restarts its service. Sessions there start again where they were, with their history, and the programs running in them end.",
   "@hostUpdateAppDetail": {
     "placeholders": {
       "host": {
@@ -912,7 +912,7 @@
       }
     }
   },
-  "hostUpdating": "Updating Kero on {host}…",
+  "hostUpdating": "Updating Kova on {host}…",
   "@hostUpdating": {
     "placeholders": {
       "host": {
@@ -920,7 +920,7 @@
       }
     }
   },
-  "hostUpdated": "{host} runs Kero {version}",
+  "hostUpdated": "{host} runs Kova {version}",
   "@hostUpdated": {
     "placeholders": {
       "host": {
@@ -931,8 +931,8 @@
       }
     }
   },
-  "hostUpdateDev": "A development build of Kero can't update a host. Run a released Kero, or update the host with kero daemon update there.",
-  "hostVersionTitle": "Kero on {host} is another version",
+  "hostUpdateDev": "A development build of Kova can't update a host. Run a released Kova, or update the host with kova daemon update there.",
+  "hostVersionTitle": "Kova on {host} is another version",
   "@hostVersionTitle": {
     "placeholders": {
       "host": {
@@ -940,7 +940,7 @@
       }
     }
   },
-  "hostVersionDetail": "{host} runs Kero {version}, and this app is Kero {app}. Update Kero there to see and start its sessions here.",
+  "hostVersionDetail": "{host} runs Kova {version}, and this app is Kova {app}. Update Kova there to see and start its sessions here.",
   "@hostVersionDetail": {
     "placeholders": {
       "host": {
@@ -954,7 +954,7 @@
       }
     }
   },
-  "hostDesktopDetail": "{host} runs the Kero app, version {version}, and this is Kero {app}. Update Kero on {host}, or turn on Let them update Kero there (Settings › Hosts) to update it from here.",
+  "hostDesktopDetail": "{host} runs the Kova app, version {version}, and this is Kova {app}. Update Kova on {host}, or turn on Let them update Kova there (Settings › Hosts) to update it from here.",
   "@hostDesktopDetail": {
     "placeholders": {
       "host": {
@@ -1000,7 +1000,7 @@
       }
     }
   },
-  "hostStaleTip": "The service on {host} still runs Kero {was}, and Kero {version} is installed there: restart it to run the new version.",
+  "hostStaleTip": "The service on {host} still runs Kova {was}, and Kova {version} is installed there: restart it to run the new version.",
   "@hostStaleTip": {
     "placeholders": {
       "host": {
@@ -1025,7 +1025,7 @@
       }
     }
   },
-  "pasteNotAFile": "Kero pastes files into a pane on another machine, not folders: {name}",
+  "pasteNotAFile": "Kova pastes files into a pane on another machine, not folders: {name}",
   "@pasteNotAFile": {
     "placeholders": {
       "name": {
@@ -1033,7 +1033,7 @@
       }
     }
   },
-  "pasteTooLarge": "Kero pastes at most {size} MB into a pane on another machine",
+  "pasteTooLarge": "Kova pastes at most {size} MB into a pane on another machine",
   "@pasteTooLarge": {
     "placeholders": {
       "size": {
@@ -1070,12 +1070,12 @@
     }
   },
   "setHosts": "Hosts",
-  "setHostsDetail": "Other machines whose sessions show in the sidebar after this computer's. Kero reaches them over SSH with your keys and agent, through WSL, or through kerod's listener on your tailnet, and kero -H <name> drives them from the command line.",
+  "setHostsDetail": "Other machines whose sessions show in the sidebar after this computer's. Kova reaches them over SSH with your keys and agent, through WSL, or through kovad's listener on your tailnet, and kova -H <name> drives them from the command line.",
   "setHostsNone": "No hosts",
-  "setHostsNoneDetail": "Add a machine you reach with ssh. If Kero isn't installed there, Kero offers to install it.",
+  "setHostsNoneDetail": "Add a machine you reach with ssh. If Kova isn't installed there, Kova offers to install it.",
   "setHostsDocs": "Setting up hosts",
   "setHostAdd": "Add a Host",
-  "setHostAddDetail": "me@devbox or ssh://me@devbox:2222 over SSH, as ssh takes it with your ~/.ssh/config; wsl://Ubuntu for a WSL distribution; http://devbox:7373 or https://devbox.tail1234.ts.net for kerod's tailnet listener.",
+  "setHostAddDetail": "me@devbox or ssh://me@devbox:2222 over SSH, as ssh takes it with your ~/.ssh/config; wsl://Ubuntu for a WSL distribution; http://devbox:7373 or https://devbox.tail1234.ts.net for kovad's tailnet listener.",
   "setHostAddressPlaceholder": "me@devbox",
   "setHostNamePlaceholder": "Name: {name}",
   "@setHostNamePlaceholder": {
@@ -1095,7 +1095,7 @@
   },
   "setHostNeedsAddress": "Type the host's address",
   "setHostRemoteControl": "Remote Control",
-  "setHostRemoteControlDetail": "Let programs on {host} show sessions and run the app's actions (kero focus, kero do)",
+  "setHostRemoteControlDetail": "Let programs on {host} show sessions and run the app's actions (kova focus, kova do)",
   "@setHostRemoteControlDetail": {
     "placeholders": {
       "host": {
@@ -1105,16 +1105,16 @@
   },
   "setListenTitle": "This Computer as a Host",
   "setListen": "Let other machines connect",
-  "setListenDetail": "kerod listens at this computer's Tailscale addresses, for Kero on your other machines. Only your Tailscale account may connect.",
+  "setListenDetail": "kovad listens at this computer's Tailscale addresses, for Kova on your other machines. Only your Tailscale account may connect.",
   "setListenOn": "Add this computer as a host on your other machines at this address. Only your Tailscale account may connect.",
-  "setListenNoTailscale": "Tailscale isn't running here: kerod listens once it is.",
-  "setRemoteUpdates": "Let them update Kero here",
-  "setRemoteUpdatesDetail": "Kero on your other machines can update this app to its version. The app relaunches, and the programs running in its sessions end.",
+  "setListenNoTailscale": "Tailscale isn't running here: kovad listens once it is.",
+  "setRemoteUpdates": "Let them update Kova here",
+  "setRemoteUpdatesDetail": "Kova on your other machines can update this app to its version. The app relaunches, and the programs running in its sessions end.",
   "setHostSettingsSplit": "A host's own settings",
-  "setHostSettingsSplitDetail": "The shell, environment, scrollback and session restore of a host's sessions come from its own configuration: run kero config edit on the host. Appearance, keyboard and notifications are this app's.",
+  "setHostSettingsSplitDetail": "The shell, environment, scrollback and session restore of a host's sessions come from its own configuration: run kova config edit on the host. Appearance, keyboard and notifications are this app's.",
   "setShellThisComputer": "These apply to this computer's sessions. Each host's come from its own configuration (Settings › Hosts).",
   "confirmQuitAllHosts": "Sessions on other machines keep running.",
-  "hostInstallTitle": "Install Kero on {host}?",
+  "hostInstallTitle": "Install Kova on {host}?",
   "@hostInstallTitle": {
     "placeholders": {
       "host": {
@@ -1122,7 +1122,7 @@
       }
     }
   },
-  "hostInstallDetail": "Kero runs its install script on {host}: the server build of Kero goes in your home folder there (~/.local, or %LOCALAPPDATA% on Windows), and kerod runs as a service of yours.",
+  "hostInstallDetail": "Kova runs its install script on {host}: the server build of Kova goes in your home folder there (~/.local, or %LOCALAPPDATA% on Windows), and kovad runs as a service of yours.",
   "@hostInstallDetail": {
     "placeholders": {
       "host": {
@@ -1130,7 +1130,7 @@
       }
     }
   },
-  "hostLinkRefused": "Kero opens only web links of {host}, not {scheme} ones",
+  "hostLinkRefused": "Kova opens only web links of {host}, not {scheme} ones",
   "@hostLinkRefused": {
     "placeholders": {
       "host": {
@@ -1141,7 +1141,7 @@
       }
     }
   },
-  "hostManualDetail": "{host} runs Kero {version}, and this app is Kero {app}. Update Kero on {host} as you installed it, then restart its service.",
+  "hostManualDetail": "{host} runs Kova {version}, and this app is Kova {app}. Update Kova on {host} as you installed it, then restart its service.",
   "@hostManualDetail": {
     "placeholders": {
       "host": {
@@ -1155,7 +1155,7 @@
       }
     }
   },
-  "hostNewerDetail": "{host} runs Kero {version}, newer than this app's {app}. Update this app to see and start the host's sessions.",
+  "hostNewerDetail": "{host} runs Kova {version}, newer than this app's {app}. Update this app to see and start the host's sessions.",
   "@hostNewerDetail": {
     "placeholders": {
       "host": {
@@ -1169,7 +1169,7 @@
       }
     }
   },
-  "hostSameAs": "This host's kerod is {other}'s, which the app shows already",
+  "hostSameAs": "This host's kovad is {other}'s, which the app shows already",
   "@hostSameAs": {
     "placeholders": {
       "other": {
@@ -1185,8 +1185,8 @@
   "browserStop": "Stop",
   "browserAddress": "Address or search",
   "worktreeTitle": "New Session in Worktree",
-  "worktreeDetailDefault": "Kero checks out a new branch from the default branch in a folder of its own, so the session’s agent works apart from the others.",
-  "worktreeDetailCurrent": "Kero checks out a new branch from the current branch in a folder of its own, so the session’s agent works apart from the others.",
+  "worktreeDetailDefault": "Kova checks out a new branch from the default branch in a folder of its own, so the session’s agent works apart from the others.",
+  "worktreeDetailCurrent": "Kova checks out a new branch from the current branch in a folder of its own, so the session’s agent works apart from the others.",
   "worktreeBranch": "Branch name",
   "worktreeCreate": "Create",
   "worktreeRemoveTitle": "Remove the worktree of “{name}” too?",
@@ -1229,12 +1229,122 @@
       }
     }
   },
-  "endedDeleteAllDetail": "Kero forgets them; each agent keeps its own history of the conversation.",
-  "endedSetUpSkill": "Set up Kero's skill for your agents to list their ended conversations here",
+  "endedDeleteAllDetail": "Kova forgets them; each agent keeps its own history of the conversation.",
+  "endedSetUpSkill": "Set up Kova's skill for your agents to list their ended conversations here",
   "actionQuickTerminal": "Quick Terminal",
   "toastGlobalShortcutFailed": "Couldn’t use {keys} for the quick terminal: {error}",
   "setShortcutGlobal": "Works in every app",
   "commonUnlimited": "Unlimited",
   "setImageLimit": "Image Limit",
-  "setImageLimitDetail": "The most the images programs show take in a pane."
+  "setImageLimitDetail": "The most the images programs show take in a pane.",
+  "actionSshServers": "SSH Servers…",
+  "pageSsh": "SSH Servers",
+  "setSshTitle": "Saved SSH servers",
+  "setSshDetail": "Connect directly to any SSH server with saved passwords, keys, jump hosts, and SFTP — no remote daemon required.",
+  "setSshNone": "No SSH servers yet",
+  "setSshNoneDetail": "Add a server below or import from ~/.ssh/config to connect in one click.",
+  "setSshImport": "Import ~/.ssh/config",
+  "setSshImported": "Imported {n} SSH servers",
+  "@setSshImported": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "setSshImportNone": "No new servers found in ~/.ssh/config",
+  "setSshImportFailed": "Couldn't import ~/.ssh/config: {error}",
+  "setSshAdd": "Add SSH server",
+  "setSshEdit": "Edit SSH server",
+  "sshFieldName": "Name",
+  "sshFieldNamePlaceholder": "Production Web",
+  "sshFieldGroup": "Group",
+  "sshFieldGroupPlaceholder": "Production",
+  "sshFieldHost": "Host",
+  "sshFieldHostPlaceholder": "192.168.1.10 or server.example.com",
+  "sshFieldPort": "Port",
+  "sshFieldUser": "Username",
+  "sshFieldUserPlaceholder": "root",
+  "sshFieldAuth": "Authentication",
+  "sshAuthAuto": "Auto (Agent / Key / Password)",
+  "sshAuthPassword": "Password",
+  "sshAuthKey": "Private Key",
+  "sshAuthAgent": "SSH Agent",
+  "sshFieldPassword": "Password",
+  "sshFieldPasswordPlaceholder": "Saved in OS keychain",
+  "sshFieldPasswordSaved": "Saved in keychain (leave blank to keep)",
+  "sshFieldKeyPath": "Private key",
+  "sshFieldKeyPathPlaceholder": "~/.ssh/id_ed25519",
+  "sshFieldPassphrase": "Key passphrase",
+  "sshFieldPassphrasePlaceholder": "Optional, saved in OS keychain",
+  "sshFieldJumpHost": "Jump host",
+  "sshJumpNone": "Direct connection",
+  "sshFieldRemoteDir": "Initial folder",
+  "sshFieldRemoteDirPlaceholder": "Optional, e.g. /srv/app",
+  "sshFieldStartupCmd": "Startup command",
+  "sshFieldStartupCmdPlaceholder": "Optional command run after login",
+  "sshFieldColor": "Color",
+  "sshFieldForwardAgent": "Forward SSH agent",
+  "sshFieldInsecureHost": "Skip host key verification",
+  "sshFieldInsecureHostDetail": "Not recommended. Only enable for ephemeral lab or CI hosts.",
+  "sshBrowseKey": "Browse…",
+  "sshShowSecret": "Show",
+  "sshHideSecret": "Hide",
+  "sshConnect": "Connect",
+  "sshTest": "Test",
+  "sshTesting": "Testing…",
+  "sshTestOk": "Connected in {ms} ms",
+  "@sshTestOk": {
+    "placeholders": {
+      "ms": {
+        "type": "int"
+      }
+    }
+  },
+  "sshTestFailed": "Connection failed: {error}",
+  "sshDuplicate": "Duplicate",
+  "sshDeleteTitle": "Delete SSH server “{name}”?",
+  "sshDeleteDetail": "Removes this profile and any password or passphrase saved for it in your keychain.",
+  "sshVia": "via {chain}",
+  "sshQuickTitle": "SSH Servers",
+  "sshQuickPlaceholder": "Search servers by name, host, or group…",
+  "sshQuickEmpty": "No SSH servers configured yet. Click Manage to add one or import ~/.ssh/config.",
+  "sshManage": "Manage…",
+  "sshHostKeyTitle": "Trust host key for {host}?",
+  "sshHostKeyDetail": "First time connecting to {addr}.\n\nKey type: {keyType}\nSHA256: {fingerprint}\n\nTrusting saves this key to ~/.ssh/known_hosts.",
+  "sshHostKeyTrust": "Trust & Connect",
+  "sshReconnect": "Reconnect",
+  "sshConnecting": "Connecting…",
+  "sshDisconnected": "Disconnected",
+  "sshOpenSftp": "Open SFTP Files",
+  "sshCopyTarget": "Copy SSH Address",
+  "sshSaveFailed": "Couldn't save SSH profiles: {error}",
+  "sftpTab": "SFTP",
+  "sftpUpload": "Upload Files…",
+  "sftpUploadTitle": "Upload to {dir}",
+  "sftpUploadFolder": "Upload Folder…",
+  "sftpUploadFolderTitle": "Upload Folder to {dir}",
+  "sftpDownload": "Download…",
+  "sftpDownloadTitle": "Download {name}",
+  "sftpGoUp": "Parent folder",
+  "sftpGoHome": "Home folder",
+  "sftpGoRoot": "Root folder /",
+  "sftpRefresh": "Refresh",
+  "sftpPathPlaceholder": "Remote path…",
+  "sftpUploading": "Uploading…",
+  "sftpDownloading": "Downloading…",
+  "sftpUploaded": "Uploaded {n} file(s)",
+  "@sftpUploaded": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "sftpDownloaded": "Downloaded “{name}”",
+  "sftpUploadFailed": "Upload failed: {error}",
+  "sftpDownloadFailed": "Download failed: {error}",
+  "sftpDisconnected": "SSH session is disconnected",
+  "sftpDisconnectedDetail": "Reconnect the SSH pane to browse and transfer files.",
+  "paletteSshServers": "SSH Servers"
 }

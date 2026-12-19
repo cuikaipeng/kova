@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.1.0
+
+Initial release of **Kova**, forked from [Kero](https://github.com/egoist/kero) `v2.1.36`.
+
+- **Built-in SSH client (pure Go, zero CGO).** Save and group SSH server profiles in **Settings › SSH**, open them from the Quick Connect modal (<kbd>⇧</kbd><kbd>⌘</kbd><kbd>S</kbd>), sidebar footer, or Command Palette, and import existing hosts from `~/.ssh/config`.
+- **OS Keychain credential auto-login.** Passwords and private-key passphrases are stored in the OS keychain (macOS Keychain, Windows Credential Manager, Linux Secret Service with encrypted fallback) — never in plaintext `ssh.toml`.
+- **Multi-hop Jump Hosts & TOFU host key verification.** Chain bastion hosts with cycle detection, confirm unknown host key fingerprints (TOFU) into `~/.ssh/known_hosts`, and refuse mismatched host keys.
+- **Integrated SFTP file browser.** Browse remote files in the right sidebar over the same multiplexed SSH connection, follow terminal `cd` directory changes automatically (OSC 7, OSC 9;9, OSC 0/2 titles, and prompt fallback), edit remote files inline with <kbd>⌘</kbd><kbd>S</kbd>, drag-and-drop or upload files and folders, download files/folders recursively, and create/rename/delete remote entries.
+- **Rebranded as Kova with custom icon set.** Standalone app identity (`app.kova`), isolated config/data directories (`~/.config/kova`, `~/Library/Application Support/kova`), `kovad` background daemon, `kova` CLI, and new arctic-fox app, dev, and menu bar icons.
+- **Upgraded dependencies.** Updated MyGo to `v0.11.1` along with latest `golang.org/x/*`, `websocket`, and `purego` packages.
+
+---
+
+## Upstream history (Kero)
+
 ## 2.1.36
 
 - **New sessions start in** in Settings › General takes a folder of your

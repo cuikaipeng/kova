@@ -47,11 +47,11 @@ func writeZshenv(dir, bin string) error {
 // redraw=1), its input (B), its next lines (P) and the output of what it
 // runs (C). A prompt that marks itself, as Powerlevel10k's does when asked,
 // is left alone.
-const zshIntegration = `if [[ -n $KERO_ZDOTDIR ]]; then ZDOTDIR=$KERO_ZDOTDIR; else unset ZDOTDIR; fi
+const zshIntegration = `if [[ -n $KOVA_ZDOTDIR ]]; then ZDOTDIR=$KOVA_ZDOTDIR; else unset ZDOTDIR; fi
 [[ -r ${ZDOTDIR:-$HOME}/.zshenv ]] && builtin source ${ZDOTDIR:-$HOME}/.zshenv
 [[ -o interactive ]] || return 0
 typeset -gi __p9k_force_term_shell_integration=1
-__kero_mark_prompt() {
+__kova_mark_prompt() {
   emulate -L zsh
   [[ -o promptpercent ]] || return 0
   local start=$'%{\e]133;A;cl=line;redraw=1\a%}' input=$'%{\e]133;B\a%}'
@@ -59,27 +59,27 @@ __kero_mark_prompt() {
   [[ $PS1 == *$'\e]133;'* ]] || PS1=$start${PS1//$'\n'/$'\n'$continuation}$input
   [[ $PS2 == *$'\e]133;'* ]] || PS2=$continuation$PS2$input
 }
-__kero_command_start() {
+__kova_command_start() {
   builtin print -n $'\e]133;C\a'
 }
-__kero_install_marks() {
+__kova_install_marks() {
   emulate -L zsh
   autoload -Uz add-zsh-hook
-  add-zsh-hook -d precmd __kero_install_marks
-  add-zsh-hook precmd __kero_mark_prompt
-  add-zsh-hook preexec __kero_command_start
-  __kero_mark_prompt
+  add-zsh-hook -d precmd __kova_install_marks
+  add-zsh-hook precmd __kova_mark_prompt
+  add-zsh-hook preexec __kova_command_start
+  __kova_mark_prompt
 }
 typeset -ga precmd_functions
-precmd_functions+=(__kero_install_marks)
+precmd_functions+=(__kova_install_marks)
 `
 
 // zshBinFirst puts BIN first before the first prompt, after .zprofile and
 // .zshrc.
-const zshBinFirst = `__kero_bin_first() {
+const zshBinFirst = `__kova_bin_first() {
   path=(BIN ${path:#BIN})
-  precmd_functions=(${precmd_functions:#__kero_bin_first})
-  unfunction __kero_bin_first
+  precmd_functions=(${precmd_functions:#__kova_bin_first})
+  unfunction __kova_bin_first
 }
-precmd_functions+=(__kero_bin_first)
+precmd_functions+=(__kova_bin_first)
 `

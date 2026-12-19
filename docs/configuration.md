@@ -1,24 +1,24 @@
 ---
 title: Configuration
-description: Kero's configuration file, its keys and their defaults.
+description: Kova's configuration file, its keys and their defaults.
 ---
 
 # Configuration
 
-Kero keeps its settings in one plain-text file. The Settings window (<kbd>⌘</kbd> <kbd>,</kbd>) edits it for you, keeping your comments and order, and Kero reloads it when you edit it by hand.
+Kova keeps its settings in one plain-text file. The Settings window (<kbd>⌘</kbd> <kbd>,</kbd>) edits it for you, keeping your comments and order, and Kova reloads it when you edit it by hand.
 
 ## The file
 
-Kero reads, in order of preference:
+Kova reads, in order of preference:
 
-1. `$KERO_CONFIG`
-2. `$XDG_CONFIG_HOME/kero/config`
-3. `~/.config/kero/config`
+1. `$KOVA_CONFIG`
+2. `$XDG_CONFIG_HOME/kova/config`
+3. `~/.config/kova/config`
 
 It uses Ghostty's syntax: one `key = value` per line, `#` for comments, and repeated lines for keys that hold lists. Where a key means what it means in Ghostty, it has Ghostty's name.
 
 ```ini
-# ~/.config/kero/config
+# ~/.config/kova/config
 font-size = 14
 theme = light:GitHub Light Default,dark:Catppuccin Mocha
 cursor-style = bar
@@ -32,9 +32,9 @@ keybind = cmd+shift+d=pane.split.down
 The file only needs what you change. Everything else keeps its default.
 
 ```sh
-kero config edit              # open it in $VISUAL or $EDITOR
-kero config show              # every key with its current value
-kero config check             # report unknown keys and bad values, and agents.toml's
+kova config edit              # open it in $VISUAL or $EDITOR
+kova config show              # every key with its current value
+kova config check             # report unknown keys and bad values, and agents.toml's
 ```
 
 ## General
@@ -47,12 +47,12 @@ kero config check             # report unknown keys and bad values, and agents.t
 | `sidebar-session-count` | `true`    | Show, beside a project's name in the sidebar, how many sessions it holds |
 | `focus-follows-mouse`   | `false`   | Focus the pane the pointer moves into                         |
 | `confirm-close`         | `true`    | Ask before closing a pane that a program is running in        |
-| `quit-ends-sessions`     | `false`   | End this machine's sessions and stop kerod when Kero quits    |
-| `restore-sessions`      | `true`    | Start sessions again after kerod restarts, as after a reboot  |
+| `quit-ends-sessions`     | `false`   | End this machine's sessions and stop kovad when Kova quits    |
+| `restore-sessions`      | `true`    | Start sessions again after kovad restarts, as after a reboot  |
 | `resume-agents`         | `true`    | As sessions start again, resume the conversation of the agent each pane ran |
 | `session-history`       | `false`   | List the agents' ended conversations in the sidebar, to resume or archive ([more](./sessions.md#ended-sessions)) |
-| `macos-show-app-icon`   | `dock-and-menubar` | Where Kero's icon shows on macOS: `dock-and-menubar`, `dock` or `menubar`. While it's in the menu bar, closing the window keeps Kero running there. Windows and Linux always show it in the notification area, where closing the window does the same |
-| `keep-computer-awake`   | `off`              | Keep this computer from sleeping: `off`; `on`, as long as Kero runs; or `agents`, while an agent on this machine works. The command palette and the menu of Kero's icon in the menu bar or notification area pick it too. On AC power, a Mac stays awake with its lid closed. On battery, closing the lid still puts it to sleep |
+| `macos-show-app-icon`   | `dock-and-menubar` | Where Kova's icon shows on macOS: `dock-and-menubar`, `dock` or `menubar`. While it's in the menu bar, closing the window keeps Kova running there. Windows and Linux always show it in the notification area, where closing the window does the same |
+| `keep-computer-awake`   | `off`              | Keep this computer from sleeping: `off`; `on`, as long as Kova runs; or `agents`, while an agent on this machine works. The command palette and the menu of Kova's icon in the menu bar or notification area pick it too. On AC power, a Mac stays awake with its lid closed. On battery, closing the lid still puts it to sleep |
 | `keep-display-on`       | `false`            | While `keep-computer-awake` keeps this computer awake, keep its display on too, for agents that look at the screen. macOS and Windows |
 
 ## Appearance
@@ -67,8 +67,8 @@ kero config check             # report unknown keys and bad values, and agents.t
 
 | Key                   | Default | Description                                                              |
 | --------------------- | ------- | ------------------------------------------------------------------------ |
-| `theme`               | `paper` | The theme of the window, its panes and terminals: one of Kero's (`petal`, `mist`, `meadow`, `dusk`, `tide`, `apricot`, `aurora`, `dune`, `paper` or `plain`), any Ghostty theme, or one for each appearance, as `light:paper,dark:dusk` |
-| `font-family`         |         | Empty for JetBrains Mono Nerd Font, which Kero includes; `monospace` for the system's; or any installed family |
+| `theme`               | `paper` | The theme of the window, its panes and terminals: one of Kova's (`petal`, `mist`, `meadow`, `dusk`, `tide`, `apricot`, `aurora`, `dune`, `paper` or `plain`), any Ghostty theme, or one for each appearance, as `light:paper,dark:dusk` |
+| `font-family`         |         | Empty for JetBrains Mono Nerd Font, which Kova includes; `monospace` for the system's; or any installed family |
 | `font-size`           | `13`    | In points                                                                |
 | `font-weight`         | `400`   | `100` to `900`                                                           |
 | `line-height`         | `1.22`  | A multiple of the font's                                                 |
@@ -102,7 +102,7 @@ values close together can look the same or differ by a pixel.
 | `scrollback-limit` | `4`     | The output each pane keeps, in megabytes; `0` for none         |
 | `image-storage-limit` | `64` | The most the images a pane's programs show take, in megabytes; `0` for no limit |
 
-zsh starts with a `.zshenv` of Kero's, which sets `ZDOTDIR` back to yours (or
+zsh starts with a `.zshenv` of Kova's, which sets `ZDOTDIR` back to yours (or
 unsets it) and runs your startup files as zsh would. It then marks where each
 prompt starts and ends, so that the terminal can clear the prompt when it
 resizes before zsh draws it again. Without this, a prompt as wide as the
@@ -123,18 +123,18 @@ terminal, such as Powerlevel10k's, would leave a copy behind at each width.
 
 | Key              | Default | Description                                         |
 | ---------------- | ------- | --------------------------------------------------- |
-| `remote-control` | `true`  | Let `kero do`, `kero focus` and `kero browser` drive the app |
+| `remote-control` | `true`  | Let `kova do`, `kova focus` and `kova browser` drive the app |
 
 ## Hosts
 
-Other machines whose sessions the app shows, and `kero -H` reaches. See [Remote Hosts](./remote.md).
+Other machines whose sessions the app shows, and `kova -H` reaches. See [Remote Hosts](./remote.md).
 
 | Key            | Default | Description |
 | -------------- | ------- | ----------- |
-| `host`         |         | A host, as `name=address`: `me@devbox` or `ssh://…` over SSH, `wsl://distro`, `http(s)://…` for kerod's tailnet listener. Add ` remote-control` after it to let its programs drive the app, and ` color=teal` (red, orange, amber, green, teal, blue, purple or pink) to mark its sessions. Repeat it for each host |
-| `listen`       |         | Let Kero on other machines reach this one: `tailnet://:7373` on its Tailscale addresses, `tailnet-serve://` for Tailscale Serve. Repeat it for each |
+| `host`         |         | A host, as `name=address`: `me@devbox` or `ssh://…` over SSH, `wsl://distro`, `http(s)://…` for kovad's tailnet listener. Add ` remote-control` after it to let its programs drive the app, and ` color=teal` (red, orange, amber, green, teal, blue, purple or pink) to mark its sessions. Repeat it for each host |
+| `listen`       |         | Let Kova on other machines reach this one: `tailnet://:7373` on its Tailscale addresses, `tailnet-serve://` for Tailscale Serve. Repeat it for each |
 | `listen-allow` |         | Who besides the machine's owner may connect: a tailnet login, `tag:name`, or `*` for anyone on the tailnet. Repeat it for each |
-| `remote-updates` | `false` | Let Kero on your other machines update the Kero app here to its version, which relaunches it |
+| `remote-updates` | `false` | Let Kova on your other machines update the Kova app here to its version, which relaunches it |
 
 ## Git
 
@@ -144,7 +144,7 @@ Other machines whose sessions the app shows, and `kero -H` reaches. See [Remote 
 | `diff-layout` | `auto`  | Diffs of the Changes tab: `unified`, `split` (side by side), or `auto`, side by side once they're wide |
 | `wrap-lines`  | `false` | Wrap the long lines of diffs and of files from Files rather than scrolling them sideways          |
 | `worktree-base` | `default` | What a [session's own worktree](./changes.md#sessions-in-their-own-worktree) branches from: `default`, the repository's default branch, or `current`, the branch of the session you're in |
-| `worktree-dir` |        | Where sessions' own worktrees go, each under its repository's name; empty for `.kero/worktrees` in the repository |
+| `worktree-dir` |        | Where sessions' own worktrees go, each under its repository's name; empty for `.kova/worktrees` in the repository |
 
 ## Browser
 
@@ -153,7 +153,7 @@ Other machines whose sessions the app shows, and `kero -H` reaches. See [Remote 
 | `browser-block-ads`   | `true`                     | [Block ads and trackers](./panes.md#blocking-ads) in browser panes                  |
 | `browser-filter-list` | `easylist`, `easyprivacy`  | A filter list to block with. Repeat it for each list; leave it empty for none       |
 
-`browser-filter-list` takes the lists Kero offers by name, or the `https://` or `http://` URL of any list in Adblock Plus syntax:
+`browser-filter-list` takes the lists Kova offers by name, or the `https://` or `http://` URL of any list in Adblock Plus syntax:
 
 | Name               | List                                                                |
 | ------------------ | ------------------------------------------------------------------- |
@@ -182,4 +182,4 @@ keybind = cmd+k=palette.open
 keybind = cmd+b=unbind
 ```
 
-Run `kero actions` for every action id, and see [Keyboard Shortcuts](./shortcuts.md) for the defaults.
+Run `kova actions` for every action id, and see [Keyboard Shortcuts](./shortcuts.md) for the defaults.

@@ -142,7 +142,7 @@ func TestCopyEntryKeepsWhatIsThereWhenTheCopyFails(t *testing.T) {
 	// Nothing of the copy is left behind.
 	entries, _ := os.ReadDir(dst)
 	for _, e := range entries {
-		if strings.HasPrefix(e.Name(), ".kero-copy-") {
+		if strings.HasPrefix(e.Name(), ".kova-copy-") {
 			t.Errorf("the copy left %s behind", e.Name())
 		}
 	}
@@ -185,7 +185,7 @@ func TestCopyEntryKeepsWhatIsThereWhenAFolderCopyFails(t *testing.T) {
 	}
 	entries, _ := os.ReadDir(dst)
 	for _, e := range entries {
-		if strings.HasPrefix(e.Name(), ".kero-copy-") {
+		if strings.HasPrefix(e.Name(), ".kova-copy-") {
 			t.Errorf("the copy left %s behind", e.Name())
 		}
 	}
@@ -227,7 +227,7 @@ func TestCopyEntrySaysWhereAFailedRemoveLeftTheCopy(t *testing.T) {
 	if err == nil {
 		t.Fatal("a copy over a folder whose removal failed was put in place")
 	}
-	if !strings.Contains(err.Error(), ".kero-copy-") {
+	if !strings.Contains(err.Error(), ".kova-copy-") {
 		t.Errorf("the failure does not say where the whole copy is: %v", err)
 	}
 	// The part of the old folder that could not be taken away stays.

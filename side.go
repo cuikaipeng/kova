@@ -159,7 +159,11 @@ func (a *App) showTab(tab string) {
 // what the tab opened in it.
 func (a *App) toggleSide(tab string) {
 	s := a.session(a.selected)
-	if a.prefs.Side == tab && a.rightShown() {
+	shownTab := a.prefs.Side
+	if s != nil && a.isSSHPane(a.focusOf(s)) && shownTab != "" {
+		shownTab = sideFiles
+	}
+	if shownTab == tab && a.rightShown() {
 		a.prefs.Side, a.prefs.SideTab = "", tab
 		a.side.forced = false
 		if v := a.viewOf(s); v != nil && v.kind == tab {
@@ -293,7 +297,11 @@ func (a *App) rightHandle(c *ui.Context, right float32) {
 // rightSidebar is the sidebar at the window's right: its tabs, in a
 // title bar as the left sidebar's, then the tab's view.
 func (a *App) rightSidebar(c *ui.Context, pal *palette, s *proto.Session) {
+	sshPane := s != nil && a.isSSHPane(a.focusOf(s))
 	tab := a.sideTab()
+	if sshPane {
+		tab = sideFiles
+	}
 	// The bar's tabs and button slide in from the window's edge with the
 	// sidebar, under the window controls, which stay in the window's
 	// corner (mainControls): they show up to the controls, not under them.
@@ -306,8 +314,12 @@ func (a *App) rightSidebar(c *ui.Context, pal *palette, s *proto.Session) {
 	ui.Row(c.Key("right-bar")).Height(topBar).Shrink(0).AlignItems(ui.Stretch).DragWindow().Children(func() {
 		ui.Row(c.Key("shown")).Width(shown).Shrink(0).AlignItems(ui.Stretch).ClipX().Children(func() {
 			ui.Row(c.Key("tabs")).Width(w).Shrink(0).AlignItems(ui.Center).Padding(0, 0, 0, 10).Gap(2).Children(func() {
-				a.tabButton(c, pal, sideChanges, locales.SideChanges(), tab)
-				a.tabButton(c, pal, sideFiles, locales.SideFiles(), tab)
+				if sshPane {
+					a.tabButton(c, pal, sideFiles, locales.SftpTab(), tab)
+				} else {
+					a.tabButton(c, pal, sideChanges, locales.SideChanges(), tab)
+					a.tabButton(c, pal, sideFiles, locales.SideFiles(), tab)
+				}
 				ui.Spacer(c)
 				iconButton(c, "hide-right", sidebarRightIcon, a.tip(locales.RightSidebarHide(), "rightSidebar.toggle"), pal, a.toggleRight)
 			})
@@ -439,7 +451,11 @@ func (a *App) viewerHeader(c *ui.Context, pal *palette, s *proto.Session, svg *u
 // shows it.
 func (a *App) showRightButton(c *ui.Context, pal *palette) {
 	if !a.rightShown() {
-		iconButton(c, "show-right", sidebarRightIcon, a.tip(locales.RightSidebarShow(), "rightSidebar.toggle"), pal, a.toggleRight)
+		label := locales.RightSidebarShow()
+		if s := a.session(a.selected); s != nil && a.isSSHPane(a.focusOf(s)) {
+			label = locales.SshOpenSftp()
+		}
+		iconButton(c, "show-right", sidebarRightIcon, a.tip(label, "rightSidebar.toggle"), pal, a.toggleRight)
 	}
 }
 

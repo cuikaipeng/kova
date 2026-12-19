@@ -16,7 +16,7 @@ import (
 // executable it is a copy of, as it was then.
 
 func target(bin string) string {
-	b, err := os.ReadFile(filepath.Join(bin, "kero.target"))
+	b, err := os.ReadFile(filepath.Join(bin, "kova.target"))
 	if err != nil {
 		return ""
 	}
@@ -41,8 +41,8 @@ func link(exe, bin string) error {
 	if err != nil {
 		return err
 	}
-	cmd := filepath.Join(bin, "kero.exe")
-	if have, err := os.ReadFile(filepath.Join(bin, "kero.target")); err == nil && string(have) == want {
+	cmd := filepath.Join(bin, "kova.exe")
+	if have, err := os.ReadFile(filepath.Join(bin, "kova.target")); err == nil && string(have) == want {
 		if _, err := os.Stat(cmd); err == nil {
 			return nil
 		}
@@ -63,7 +63,7 @@ func link(exe, bin string) error {
 	}
 	// A running executable can't be replaced, but it can be moved: the
 	// last one goes aside, to be removed once nothing runs it.
-	olds, _ := filepath.Glob(filepath.Join(bin, "kero.exe.old*"))
+	olds, _ := filepath.Glob(filepath.Join(bin, "kova.exe.old*"))
 	for _, o := range olds {
 		os.Remove(o)
 	}
@@ -76,7 +76,7 @@ func link(exe, bin string) error {
 	if err := os.Rename(tmp, cmd); err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(bin, "kero.target"), []byte(want), 0o644)
+	return os.WriteFile(filepath.Join(bin, "kova.target"), []byte(want), 0o644)
 }
 
 // consoleExecutable turns a GUI executable into a console one: its

@@ -11,7 +11,7 @@ import (
 
 // Codex runs its hooks in the shell of the user's session, which on
 // Windows is cmd, Windows PowerShell, PowerShell or Git Bash: the hook's
-// command runs alike in each, as Codex starts them, from a plain Kero
+// command runs alike in each, as Codex starts them, from a plain Kova
 // directory and from one with a space.
 func TestCodexHookRunsInEveryShell(t *testing.T) {
 	self, err := os.Executable()
@@ -50,13 +50,13 @@ func TestCodexHookRunsInEveryShell(t *testing.T) {
 			}
 		}
 	}
-	for _, home := range []string{"kero", "kero home"} {
+	for _, home := range []string{"kova", "kova home"} {
 		t.Run(home, func(t *testing.T) {
-			t.Setenv("KERO_HOME", filepath.Join(t.TempDir(), home))
-			if err := os.MkdirAll(filepath.Dir(kero()), 0o700); err != nil {
+			t.Setenv("KOVA_HOME", filepath.Join(t.TempDir(), home))
+			if err := os.MkdirAll(filepath.Dir(kova()), 0o700); err != nil {
 				t.Fatal(err)
 			}
-			if err := os.WriteFile(kero(), b, 0o700); err != nil {
+			if err := os.WriteFile(kova(), b, 0o700); err != nil {
 				t.Fatal(err)
 			}
 			line := agentHook{agent: "codex"}.command()
@@ -67,11 +67,11 @@ func TestCodexHookRunsInEveryShell(t *testing.T) {
 				if sh.name == "git bash" && strings.Contains(home, " ") {
 					// No command line runs a path with a space alike in
 					// Git Bash and PowerShell: the plain path, which
-					// Kero's directory nearly always is, runs in all four.
+					// Kova's directory nearly always is, runs in all four.
 					continue
 				}
 				c := sh.run(line)
-				c.Env = append(os.Environ(), "KERO_TEST_HOOK=1")
+				c.Env = append(os.Environ(), "KOVA_TEST_HOOK=1")
 				out, err := c.CombinedOutput()
 				if err != nil || !strings.Contains(string(out), "hook ran: hook codex") {
 					t.Errorf("%s ran %q: %v\n%s", sh.name, line, err, out)

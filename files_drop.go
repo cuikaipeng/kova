@@ -21,6 +21,10 @@ import (
 // dropInto copies files dropped on the Files tab into dir, a folder of
 // the host of pane, asking first about names it holds already.
 func (a *App) dropInto(pane, dir string, files []string) {
+	if p := a.paneByID(pane); p != nil && p.IsSSH() {
+		a.sftpDropInto(p, dir, files)
+		return
+	}
 	h := a.hostOf(pane)
 	if h.remote() {
 		a.toast(locales.FilesDropRemote(h.name))
@@ -147,7 +151,7 @@ func copyEntry(from, to string, replace bool) error {
 // freeName is a name in dir that nothing holds, for a copy made beside
 // what it lands on.
 func freeName(dir string) (string, error) {
-	f, err := os.CreateTemp(dir, ".kero-copy-*")
+	f, err := os.CreateTemp(dir, ".kova-copy-*")
 	if err != nil {
 		return "", err
 	}

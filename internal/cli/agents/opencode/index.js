@@ -1,18 +1,18 @@
-// Installed by Kero (`kero skill setup`), which replaces it as Kero
-// updates; `kero skill remove` removes it. OpenCode's service runs this
-// for every terminal: it tells the agent of a session that runs in a Kero
+// Installed by Kova (`kova skill setup`), which replaces it as Kova
+// updates; `kova skill remove` removes it. OpenCode's service runs this
+// for every terminal: it tells the agent of a session that runs in a Kova
 // pane which session and pane it runs in, as the pane's terminal plugin
-// (tui.js) told Kero.
+// (tui.js) told Kova.
 import { execFile } from "node:child_process"
 
-const KERO = __KERO__
+const KOVA = __KOVA__
 
-// lookup asks Kero what to tell a session's agent; wait gives its pane a
-// moment to tell Kero the session, as when the session was just made.
+// lookup asks Kova what to tell a session's agent; wait gives its pane a
+// moment to tell Kova the session, as when the session was just made.
 function lookup(sessionID, wait) {
   return new Promise((resolve) => {
     const args = ["hook", "context", "opencode", sessionID, ...(wait ? ["wait"] : [])]
-    const child = execFile(KERO, args, { timeout: 5000 }, (err, stdout) => {
+    const child = execFile(KOVA, args, { timeout: 5000 }, (err, stdout) => {
       resolve(err ? "" : stdout.trim())
     })
     child.on("error", () => resolve(""))
@@ -20,9 +20,9 @@ function lookup(sessionID, wait) {
 }
 
 export default {
-  id: "kero",
+  id: "kova",
   async setup(ctx) {
-    // What each session is told, once Kero knows it; a session it doesn't
+    // What each session is told, once Kova knows it; a session it doesn't
     // know is asked about a few times, as its pane may not have told yet.
     const known = new Map()
     await ctx.session.hook("context", async (event) => {

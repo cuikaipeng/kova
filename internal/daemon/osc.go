@@ -3,6 +3,8 @@ package daemon
 import (
 	"bytes"
 	"encoding/base64"
+	"net/url"
+	"path"
 	"regexp"
 	"slices"
 	"strconv"
@@ -95,7 +97,7 @@ func (o *oscScanner) end(fn func([]byte)) {
 
 // wanted reports whether what was collected may still be an OSC kept.
 func (o *oscScanner) wanted() bool {
-	for _, pre := range [][]byte{[]byte("7501;"), []byte("133;"), []byte("9;4;")} {
+	for _, pre := range [][]byte{[]byte("7501;"), []byte("133;"), []byte("9;4;"), []byte("9;9;"), []byte("7;")} {
 		n := min(len(o.buf), len(pre))
 		if bytes.Equal(o.buf[:n], pre[:n]) {
 			return true
@@ -241,6 +243,35 @@ func (s *pane) handleOSC(body []byte) {
 	case bytes.HasPrefix(body, []byte("133;A")):
 		// A new prompt: what ran is over.
 		s.dropLive()
+	case bytes.HasPrefix(body, []byte("7;")):
+		// OSC 7: shell reports its current working directory as a file:// URI.
+		// Used for built-in SSH panes where local procCwd does not apply.
+		if !s.info.IsSSH() {
+			return
+		}
+		if dir := parseOSC7Path(string(body[2:])); dir != "" {
+			s.sshOSC7 = true
+			if dir != s.info.Dir {
+				s.info.Dir = dir
+				s.d.changed()
+			}
+		}
+	case bytes.HasPrefix(body, []byte("9;9;")):
+		// OSC 9;9: ConEmu / Windows Terminal working directory report.
+		if !s.info.IsSSH() {
+			return
+		}
+		home := ""
+		if s.info.SSH != nil {
+			home = s.info.SSH.Home
+		}
+		if dir := resolveRemotePath(strings.TrimSpace(string(body[4:])), home); dir != "" {
+			s.sshOSC7 = true
+			if dir != s.info.Dir {
+				s.info.Dir = dir
+				s.d.changed()
+			}
+		}
 	case bytes.HasPrefix(body, []byte("133;D")):
 		// A command ended, with its exit status: the first to, of a pane
 		// started with one, is that command (shellArgs).
@@ -275,6 +306,18 @@ func exitStatus(body []byte) (int, bool) {
 		return 0, false
 	}
 	return n, true
+}
+
+func parseOSC7Path(raw string) string {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || !strings.EqualFold(u.Scheme, "file") {
+		return ""
+	}
+	p := u.Path
+	if p == "" || !strings.HasPrefix(p, "/") {
+		return ""
+	}
+	return path.Clean(p)
 }
 
 // fullReset forgets every record and the progress, as a full reset (RIS)

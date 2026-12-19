@@ -161,10 +161,11 @@ func (a *App) saveText(t editTarget, force bool, done func(ok bool)) {
 		return
 	}
 	text, v := bufferText(t.buf), t.buf.Version()
+	paneArg := a.sshPaneArg(t.pane)
 	t.edits.saving = true
 	go func() {
 		var written string
-		err := cl.Call("fs.write", proto.FSWriteParams{Path: t.path, Hash: *t.hash, Text: text, Force: force}, &written)
+		err := cl.Call("fs.write", proto.FSWriteParams{Pane: paneArg, Path: t.path, Hash: *t.hash, Text: text, Force: force}, &written)
 		a.update(func() {
 			t.edits.saving = false
 			switch {

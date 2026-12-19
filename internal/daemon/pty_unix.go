@@ -91,7 +91,9 @@ func (p *ptyProc) Resize(cols, rows, cellW, cellH int) error {
 	return setSize(p.master, cols, rows, cellW, cellH)
 }
 
-func (p *ptyProc) PID() int { return p.cmd.Process.Pid }
+func (p *ptyProc) PID() int              { return p.cmd.Process.Pid }
+func (p *ptyProc) Exited() <-chan struct{} { return p.exited }
+func (p *ptyProc) ExitCode() int         { return p.code }
 
 // ClearScreen does nothing: a Unix terminal keeps no screen of its own,
 // and shells move the cursor relative to where it is.

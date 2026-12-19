@@ -26,7 +26,7 @@ import (
 // logged on, as launchd's agent does on macOS. conhost --headless runs it
 // without a window, which kero.exe, a console program, would have.
 
-func task() string { return `\Kero\` + Name() }
+func task() string { return `\Kova\` + Name() }
 
 // file is the task as Install registered it, which tells it is installed
 // without asking Task Scheduler.
@@ -42,7 +42,7 @@ func definition(exe, account string) string {
 	return fmt.Sprintf(`<?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
   <RegistrationInfo>
-    <Description>Kero's daemon, which runs the sessions: written by kero daemon install-service.</Description>
+    <Description>Kova's daemon, which runs the sessions: written by kova daemon install-service.</Description>
   </RegistrationInfo>
   <Triggers>
     <LogonTrigger>
@@ -184,7 +184,7 @@ func Start() error {
 			schtasks("/Run", "/TN", task())
 		}
 	}
-	return errors.New("the task did not start kerod: it runs only while you are logged on to the machine")
+	return errors.New("the task did not start kovad: it runs only while you are logged on to the machine")
 }
 
 func running() bool {

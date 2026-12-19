@@ -82,7 +82,7 @@ func followWindowButtons() {
 // the desktop's title bars have buttons, unless KERO_WINDOW_CONTROLS says
 // otherwise.
 func controlsWanted(getenv func(string) string, buttons mygo.WindowButtons) bool {
-	switch strings.ToLower(strings.TrimSpace(getenv("KERO_WINDOW_CONTROLS"))) {
+	switch strings.ToLower(strings.TrimSpace(getenv("KOVA_WINDOW_CONTROLS"))) {
 	case "1", "true", "yes", "on", "show":
 		return true
 	case "0", "false", "no", "off", "hide":

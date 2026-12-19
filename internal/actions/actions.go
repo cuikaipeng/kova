@@ -24,14 +24,15 @@ type Action struct {
 
 // All are the app's actions, in their menus' order.
 var All = []Action{
-	{ID: "settings.open", Title: "Settings…", Menu: "Kero", Keys: "CmdOrCtrl+,", Remote: true},
-	{ID: "cli.install", Title: "Install Command Line Tool…", Menu: "Kero"},
-	{ID: "app.quitAll", Title: "Quit and End All Sessions…", Menu: "Kero", Keys: "CmdOrCtrl+Alt+Q"},
+	{ID: "settings.open", Title: "Settings…", Menu: "Kova", Keys: "CmdOrCtrl+,", Remote: true},
+	{ID: "cli.install", Title: "Install Command Line Tool…", Menu: "Kova"},
+	{ID: "app.quitAll", Title: "Quit and End All Sessions…", Menu: "Kova", Keys: "CmdOrCtrl+Alt+Q"},
 
 	{ID: "session.new", Title: "New Session", Menu: "Session", Keys: "CmdOrCtrl+T", Remote: true},
 	{ID: "session.newHome", Title: "New Session in Home", Menu: "Session", Keys: "CmdOrCtrl+Shift+T", Remote: true},
 	{ID: "session.newWorktree", Title: "New Session in Worktree…", Menu: "Session", Keys: "CmdOrCtrl+Alt+T"},
 	{ID: "project.open", Title: "Open Project…", Menu: "Session", Keys: "CmdOrCtrl+O"},
+	{ID: "ssh.open", Title: "SSH Servers…", Menu: "Session", Keys: "CmdOrCtrl+Shift+S", Remote: true},
 	{ID: "palette.open", Title: "Go to Session…", Menu: "Session", Keys: "CmdOrCtrl+P", Remote: true},
 	{ID: "conversation.resume", Title: "Resume Conversation…", Menu: "Session", Keys: "CmdOrCtrl+Shift+O", Remote: true},
 	{ID: "session.attention", Title: "Jump to Session Needing You", Menu: "Session", Keys: "CmdOrCtrl+J", Remote: true},
@@ -81,6 +82,7 @@ var pcKeys = map[string]string{
 	"session.newHome":     "",
 	"session.newWorktree": "",
 	"project.open":        "Ctrl+Shift+O",
+	"ssh.open":            "Ctrl+Shift+S",
 	"palette.open":        "Ctrl+Shift+P",
 	"conversation.resume": "",
 	"session.attention":   "Ctrl+Shift+J",

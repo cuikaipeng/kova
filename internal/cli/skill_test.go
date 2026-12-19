@@ -15,7 +15,7 @@ func TestSkillLinks(t *testing.T) {
 	}
 	home := t.TempDir()
 	t.Setenv("HOME", home)
-	t.Setenv("KERO_HOME", filepath.Join(home, "kero"))
+	t.Setenv("KOVA_HOME", filepath.Join(home, "kova"))
 	t.Setenv("CLAUDE_CONFIG_DIR", filepath.Join(home, ".claude"))
 	adopt := adoptCopies
 	adoptCopies = func() bool { return true }
@@ -23,12 +23,12 @@ func TestSkillLinks(t *testing.T) {
 	claude := skillDirs("claude")["claude"]
 	agents := skillDirs("agents")["agents"]
 
-	// An older kero's install: a copy, of another skill.
+	// An older kova's install: a copy, of another skill.
 	os.MkdirAll(claude, 0o755)
 	os.WriteFile(filepath.Join(claude, "SKILL.md"), []byte("old"), 0o644)
 	SyncSkill()
 	if t1, err := os.Readlink(filepath.Join(claude, "SKILL.md")); err != nil || t1 != skillFile() {
-		t.Fatalf("the copy is no link to Kero's own: %q %v", t1, err)
+		t.Fatalf("the copy is no link to Kova's own: %q %v", t1, err)
 	}
 	if skillState(claude) != "current" {
 		t.Errorf("state %s", skillState(claude))
@@ -38,8 +38,8 @@ func TestSkillLinks(t *testing.T) {
 		t.Errorf("SyncSkill installed %s", agents)
 	}
 
-	// Kero updates: its own copy follows, and the install with it.
-	os.WriteFile(skillFile(), []byte("of an older Kero"), 0o644)
+	// Kova updates: its own copy follows, and the install with it.
+	os.WriteFile(skillFile(), []byte("of an older Kova"), 0o644)
 	if skillState(claude) != "outdated" {
 		t.Errorf("state %s", skillState(claude))
 	}
@@ -58,14 +58,14 @@ func TestSkillLinks(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(skillFile()); err != nil {
-		t.Errorf("removing an install took Kero's own copy: %v", err)
+		t.Errorf("removing an install took Kova's own copy: %v", err)
 	}
 
-	// Another Kero's link, as the installed Kero's to a development
+	// Another Kova's link, as the installed Kova's to a development
 	// build: SyncSkill leaves it, and so does a build that takes no copies.
 	other := filepath.Join(home, "other", "SKILL.md")
 	os.MkdirAll(filepath.Dir(other), 0o755)
-	os.WriteFile(other, []byte("another Kero's"), 0o644)
+	os.WriteFile(other, []byte("another Kova's"), 0o644)
 	os.Remove(filepath.Join(claude, "SKILL.md"))
 	os.Symlink(other, filepath.Join(claude, "SKILL.md"))
 	os.MkdirAll(agents, 0o755)
@@ -73,25 +73,25 @@ func TestSkillLinks(t *testing.T) {
 	adoptCopies = func() bool { return false }
 	SyncSkill()
 	if t1, _ := os.Readlink(filepath.Join(claude, "SKILL.md")); t1 != other {
-		t.Errorf("another Kero's link taken: %q", t1)
+		t.Errorf("another Kova's link taken: %q", t1)
 	}
 	if b, _ := os.ReadFile(filepath.Join(agents, "SKILL.md")); string(b) != "a copy" {
 		t.Errorf("a build that takes no copies took one: %q", b)
 	}
 
-	// A plugin of an older kero is made current; another Kero's, or one
+	// A plugin of an older kova is made current; another Kova's, or one
 	// not there, stays as it is.
 	pi := filepath.Join(home, ".pi", "agent")
 	t.Setenv("PI_CODING_AGENT_DIR", pi)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
-	ts := filepath.Join(pi, "extensions", "kero.ts")
+	ts := filepath.Join(pi, "extensions", "kova.ts")
 	os.MkdirAll(filepath.Dir(ts), 0o755)
-	os.WriteFile(ts, []byte(`run("/elsewhere/kero-dev/bin/kero")`), 0o644)
+	os.WriteFile(ts, []byte(`run("/elsewhere/kova-dev/bin/kova")`), 0o644)
 	SyncSkill()
-	if b, _ := os.ReadFile(ts); string(b) != `run("/elsewhere/kero-dev/bin/kero")` {
-		t.Errorf("another Kero's plugin taken: %q", b)
+	if b, _ := os.ReadFile(ts); string(b) != `run("/elsewhere/kova-dev/bin/kova")` {
+		t.Errorf("another Kova's plugin taken: %q", b)
 	}
-	os.WriteFile(ts, append([]byte("// older\nrun("), append(marshal(kero()), ')')...), 0o644)
+	os.WriteFile(ts, append([]byte("// older\nrun("), append(marshal(kova()), ')')...), 0o644)
 	SyncSkill()
 	for _, it := range agentHooks("pi") {
 		if it.state() != "current" {
@@ -104,13 +104,13 @@ func TestSkillLinks(t *testing.T) {
 }
 
 // OMP's extension goes under PI_CONFIG_DIR, which moves its config root,
-// and its hook names OMP, so Kero resumes it with `omp --session`.
+// and its hook names OMP, so Kova resumes it with `omp --session`.
 func TestOMPHook(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
-	t.Setenv("KERO_HOME", filepath.Join(home, "kero"))
+	t.Setenv("KOVA_HOME", filepath.Join(home, "kova"))
 	t.Setenv("PI_CONFIG_DIR", filepath.Join(home, "omp"))
-	ts := filepath.Join(home, "omp", "agent", "extensions", "kero.ts")
+	ts := filepath.Join(home, "omp", "agent", "extensions", "kova.ts")
 	os.MkdirAll(filepath.Dir(ts), 0o755)
 	var plugin agentPlugin
 	for _, it := range agentHooks("omp") {
@@ -130,7 +130,7 @@ func TestOMPHook(t *testing.T) {
 	if plugin.state() != "current" {
 		t.Errorf("state %s", plugin.state())
 	}
-	if dir := skillDirs("omp")["agents"]; dir != filepath.Join(home, ".agents", "skills", "kero") {
+	if dir := skillDirs("omp")["agents"]; dir != filepath.Join(home, ".agents", "skills", "kova") {
 		t.Errorf("skill %q", dir)
 	}
 }
@@ -141,7 +141,7 @@ func TestOMPHook(t *testing.T) {
 func TestCodeBuddyHook(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
-	t.Setenv("KERO_HOME", filepath.Join(home, "kero"))
+	t.Setenv("KOVA_HOME", filepath.Join(home, "kova"))
 	t.Setenv("CODEBUDDY_CONFIG_DIR", filepath.Join(home, ".codebuddy"))
 	settings := filepath.Join(home, ".codebuddy", "settings.json")
 	os.MkdirAll(filepath.Dir(settings), 0o755)
@@ -165,7 +165,7 @@ func TestCodeBuddyHook(t *testing.T) {
 	if hook.state() != "current" {
 		t.Errorf("state %s", hook.state())
 	}
-	if dir := skillDirs("codebuddy")["codebuddy"]; dir != filepath.Join(home, ".codebuddy", "skills", "kero") {
+	if dir := skillDirs("codebuddy")["codebuddy"]; dir != filepath.Join(home, ".codebuddy", "skills", "kova") {
 		t.Errorf("skill %q", dir)
 	}
 	// Its skill goes nowhere when CodeBuddy Code is not installed.
@@ -179,13 +179,13 @@ func TestCodeBuddyHook(t *testing.T) {
 }
 
 // PiG's extension goes under its own config root, PIG_HOME (default
-// ~/.pig), and its hook names PiG, so Kero resumes it with `pig --session`.
+// ~/.pig), and its hook names PiG, so Kova resumes it with `pig --session`.
 func TestPiGHook(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
-	t.Setenv("KERO_HOME", filepath.Join(home, "kero"))
+	t.Setenv("KOVA_HOME", filepath.Join(home, "kova"))
 	t.Setenv("PIG_HOME", filepath.Join(home, "pig"))
-	ts := filepath.Join(home, "pig", "agent", "extensions", "kero.ts")
+	ts := filepath.Join(home, "pig", "agent", "extensions", "kova.ts")
 	os.MkdirAll(filepath.Dir(ts), 0o755)
 	var plugin agentPlugin
 	for _, it := range agentHooks("pig") {
@@ -205,7 +205,7 @@ func TestPiGHook(t *testing.T) {
 	if plugin.state() != "current" {
 		t.Errorf("state %s", plugin.state())
 	}
-	if dir := skillDirs("pig")["agents"]; dir != filepath.Join(home, ".agents", "skills", "kero") {
+	if dir := skillDirs("pig")["agents"]; dir != filepath.Join(home, ".agents", "skills", "kova") {
 		t.Errorf("skill %q", dir)
 	}
 	// PiG reads neither Pi's directory nor Pi's environment.
@@ -222,7 +222,7 @@ func TestPiGHook(t *testing.T) {
 func TestSkillUnknownAgent(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
-	t.Setenv("KERO_HOME", filepath.Join(home, "kero"))
+	t.Setenv("KOVA_HOME", filepath.Join(home, "kova"))
 	t.Setenv("CLAUDE_CONFIG_DIR", filepath.Join(home, ".claude"))
 	err := skillCmd([]string{"setup", "--agent", "claud"})
 	if err == nil {
@@ -232,8 +232,8 @@ func TestSkillUnknownAgent(t *testing.T) {
 		t.Errorf("error %v, want a usage error", err)
 	}
 	for _, dir := range []string{
-		filepath.Join(home, ".claude", "skills", "kero"),
-		filepath.Join(home, ".agents", "skills", "kero"),
+		filepath.Join(home, ".claude", "skills", "kova"),
+		filepath.Join(home, ".agents", "skills", "kova"),
 	} {
 		if _, err := os.Stat(dir); err == nil {
 			t.Errorf("installed the skill at %s for an agent not asked for", dir)

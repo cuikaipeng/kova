@@ -21,7 +21,7 @@ import (
 
 // worktreeDir is the folder kero puts a repository's worktrees in, by
 // default: inside the repository, which its info/exclude ignores.
-const worktreeDir = ".kero/worktrees"
+const worktreeDir = ".kova/worktrees"
 
 // addWorktree makes a session's own worktree, of the repository holding
 // dir, on branch from base ("" the default branch, "HEAD" dir's).
@@ -44,7 +44,7 @@ func (d *Daemon) addWorktree(dir, branch, base string) (*proto.Worktree, error) 
 	}
 	main := r.Main()
 	if main == "" {
-		return nil, errors.New("kero makes worktrees of a repository with a main checkout, not a bare one's")
+		return nil, errors.New("kova makes worktrees of a repository with a main checkout, not a bare one's")
 	}
 	branch = strings.TrimSpace(branch)
 	if err := git.CheckBranch(ctx, main, branch); err != nil {

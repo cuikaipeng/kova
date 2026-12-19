@@ -181,6 +181,7 @@ func (a *App) view(c *ui.Context) {
 		}
 	}
 	a.paletteView(c, pal)
+	a.sshQuickView(c, pal)
 	a.pickerView(c, pal)
 	a.confirmView(c, pal)
 	a.worktreeView(c, pal)
@@ -560,7 +561,7 @@ func (a *App) sessionRow(c *ui.Context, pal *palette, s *proto.Session, n *int) 
 		a.startRename(s.ID)
 	}
 	expanded := len(s.Panes) > 1 && a.prefs.Expanded[s.ID]
-	tip := a.hostOf(s.ID).shortDir(s.WorkDir())
+	tip := a.paneShortDir(s.ID, &s.Pane)
 	if s.Process != "" {
 		tip = s.Process + " · " + tip
 	}
@@ -644,7 +645,7 @@ func (a *App) sessionRow(c *ui.Context, pal *palette, s *proto.Session, n *int) 
 					when()
 					trailing()
 				})
-				line, msg := rowDetail(s, g, a.hostOf(s.ID).shortDir(s.WorkDir()))
+				line, msg := rowDetail(s, g, a.paneShortDir(s.ID, &s.Pane))
 				fg := pal.textFaint
 				if msg {
 					fg = pal.textMuted
@@ -734,7 +735,7 @@ func (a *App) paneRow(c *ui.Context, pal *palette, s *proto.Session, p *proto.Pa
 	}
 	// Where it works: a branch other than the default, else a folder
 	// other than the session's.
-	dir := h.shortDir(p.WorkDir())
+	dir := a.paneShortDir(sid, p)
 	where := ""
 	if b := offBranch(p.Git); b != "" {
 		where = b
@@ -804,8 +805,25 @@ func (a *App) sessionMenu(m *ui.Menu, s *proto.Session) {
 		a.startRename(id)
 	}
 	if s.Status == proto.Exited {
-		if m.Item(locales.CommonRestart()).Chosen() {
+		if fp := s.FocusPane(); fp != nil && fp.IsSSH() {
+			if m.Item(locales.SshReconnect()).Chosen() {
+				a.reconnectSSHPane(fp.ID, nil)
+			}
+		} else if m.Item(locales.CommonRestart()).Chosen() {
 			a.restartSession(id)
+		}
+	}
+	if fp := s.FocusPane(); fp != nil && fp.IsSSH() {
+		if m.Item(locales.SshOpenSftp()).Chosen() {
+			a.selectSession(id)
+			a.showTab(sideFiles)
+		}
+		target := fp.SSH.Host
+		if fp.SSH.User != "" {
+			target = fp.SSH.User + "@" + target
+		}
+		if m.Item(locales.SshCopyTarget()).Chosen() {
+			a.copyText = target
 		}
 	}
 	if s.Unread {
@@ -830,7 +848,8 @@ func (a *App) sessionMenu(m *ui.Menu, s *proto.Session) {
 	if m.Item(locales.SessionCopyDirectory()).Disabled(s.WorkDir() == "").Chosen() {
 		a.copyText = s.WorkDir()
 	}
-	if m.Item(locales.SessionRevealIn(fileManager())).Disabled(s.WorkDir() == "" || h.remote()).Chosen() {
+	isSSHSess := s.FocusPane() != nil && s.FocusPane().IsSSH()
+	if m.Item(locales.SessionRevealIn(fileManager())).Disabled(s.WorkDir() == "" || h.remote() || isSSHSess).Chosen() {
 		a.openLink(id, s.WorkDir())
 	}
 	m.Separator()
@@ -847,6 +866,7 @@ func (a *App) sessionMenu(m *ui.Menu, s *proto.Session) {
 func (a *App) sidebarFooter(c *ui.Context, pal *palette) {
 	ui.Row(c).Height(36).Shrink(0).Padding(0, 12, 4, 12).Gap(2).AlignItems(ui.Center).DragWindow().Children(func() {
 		iconButton(c, "open-project", folderIcon, a.tip(locales.ActionOpenProject(), "project.open"), pal, a.openProject)
+		iconButton(c, "ssh-servers", sshIcon, a.tip(locales.ActionSshServers(), "ssh.open"), pal, a.openSSHQuick)
 		iconButton(c, "palette", searchIcon, a.tip(locales.ActionGoToSession(), "palette.open"), pal, a.openPalette)
 		iconButton(c, "settings", gearIcon, a.tip(locales.SettingsTitle(), "settings.open"), pal, func() { a.openSettings("") })
 		ui.Spacer(c)
@@ -1092,7 +1112,7 @@ func (a *App) card(c *ui.Context, pal *palette, bar ui.TitleBar, shown float32) 
 					iconButton(c, "new-session-2", plusIcon, a.tip(locales.ActionNewSession(), "session.new"), pal, func() { a.newSession("") })
 				})
 			}
-			ui.Text(c, "Kero").FontSize(14).FontWeight(600).TextColor(pal.text)
+			ui.Text(c, "Kova").FontSize(14).FontWeight(600).TextColor(pal.text)
 			ui.Spacer(c)
 			a.controlsRoom(c, 0)
 		})
@@ -1146,7 +1166,7 @@ func (a *App) emptyState(c *ui.Context, pal *palette) {
 		})
 		ui.Column(c).Margin(40, 0, 0, 0).Padding(14, 16).Gap(6).Radius(10).Background(pal.chip).MaxWidth(420).Children(func() {
 			ui.Text(c, locales.EmptyForAgents()).FontSize(11.5).FontWeight(600).TextColor(pal.textMuted)
-			ui.Text(c, "kero new -n review -- claude\nkero prompt review \"run the tests and fix them\"\nkero wait review && kero read review").
+			ui.Text(c, "kova new -n review -- claude\nkova prompt review \"run the tests and fix them\"\nkova wait review && kova read review").
 				Font("monospace").FontSize(12).TextColor(pal.text).LineHeight(1.5).Selectable()
 		})
 	})

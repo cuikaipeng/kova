@@ -17,11 +17,11 @@ import (
 )
 
 // A daemon that answers the socket but not with a hello is a daemon: it is
-// there, and `kero daemon stop` must not say it stopped. It read the
+// there, and `kova daemon stop` must not say it stopped. It read the
 // silence as no daemon and exited 0, while the daemon kept the lock and
 // its sessions.
 func TestStopDaemonSaysWhenNobodySaysHello(t *testing.T) {
-	sock := filepath.Join(t.TempDir(), "kerod.sock")
+	sock := filepath.Join(t.TempDir(), "kovad.sock")
 	ln, err := net.Listen("unix", sock)
 	if err != nil {
 		t.Fatal(err)
@@ -40,7 +40,7 @@ func TestStopDaemonSaysWhenNobodySaysHello(t *testing.T) {
 			}()
 		}
 	}()
-	t.Setenv("KERO_SOCKET", sock)
+	t.Setenv("KOVA_SOCKET", sock)
 	err = StopDaemon()
 	if err == nil {
 		t.Fatal("a daemon that did not say hello was stopped")
@@ -50,7 +50,7 @@ func TestStopDaemonSaysWhenNobodySaysHello(t *testing.T) {
 	}
 }
 
-// A kerod that is shutting down can still accept on its socket and close
+// A kovad that is shutting down can still accept on its socket and close
 // it before a hello: the stop must wait for the socket to go quiet, not
 // take one silent probe for the end. This daemon says hello once (with
 // the pid of a child, so the stop's signal has somewhere to go), then
@@ -65,7 +65,7 @@ func TestStopDaemonWaitsForAShutdownThatSaysNothing(t *testing.T) {
 	}
 	t.Cleanup(func() { child.Process.Kill() })
 
-	sock := filepath.Join(t.TempDir(), "kerod.sock")
+	sock := filepath.Join(t.TempDir(), "kovad.sock")
 	ln, err := net.Listen("unix", sock)
 	if err != nil {
 		t.Fatal(err)
@@ -90,7 +90,7 @@ func TestStopDaemonWaitsForAShutdownThatSaysNothing(t *testing.T) {
 			}
 		}
 	}()
-	t.Setenv("KERO_SOCKET", sock)
+	t.Setenv("KOVA_SOCKET", sock)
 	if err := StopDaemon(); err != nil {
 		t.Fatalf("a stop that kept answering without a hello read as failed: %v", err)
 	}
@@ -99,7 +99,7 @@ func TestStopDaemonWaitsForAShutdownThatSaysNothing(t *testing.T) {
 	}
 }
 
-// A kerod whose socket is there but cannot be asked is there: `kero daemon
+// A kovad whose socket is there but cannot be asked is there: `kova daemon
 // stop` must not say it stopped. It read the failed dial as no daemon and
 // exited 0, while the daemon kept the lock and its sessions.
 func TestStopDaemonSaysAKerodThatCannotBeAsked(t *testing.T) {
@@ -110,7 +110,7 @@ func TestStopDaemonSaysAKerodThatCannotBeAsked(t *testing.T) {
 		t.Skip("root asks the socket whatever its folder's permissions")
 	}
 	dir := t.TempDir()
-	sock := filepath.Join(dir, "kerod.sock")
+	sock := filepath.Join(dir, "kovad.sock")
 	ln, err := net.Listen("unix", sock)
 	if err != nil {
 		t.Fatal(err)
@@ -120,12 +120,12 @@ func TestStopDaemonSaysAKerodThatCannotBeAsked(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { os.Chmod(dir, 0o700) })
-	t.Setenv("KERO_SOCKET", sock)
+	t.Setenv("KOVA_SOCKET", sock)
 	err = StopDaemon()
 	if err == nil {
-		t.Fatal("a kerod that could not be asked was stopped")
+		t.Fatal("a kovad that could not be asked was stopped")
 	}
 	if !strings.Contains(err.Error(), "cannot be asked") {
-		t.Errorf("the error is %v, want the kerod that could not be asked named", err)
+		t.Errorf("the error is %v, want the kovad that could not be asked named", err)
 	}
 }

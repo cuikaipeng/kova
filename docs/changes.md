@@ -5,7 +5,7 @@ description: See a session's git branch and what its agent changed, file by file
 
 # Changes
 
-When a session works in a git repository, Kero shows its branch and what changed, and lets you review an agent's work beside its panes.
+When a session works in a git repository, Kova shows its branch and what changed, and lets you review an agent's work beside its panes.
 
 ## Branches at a glance
 
@@ -21,7 +21,7 @@ The sidebar at the right of the window has two tabs, **Changes** and **Files**. 
 
 Click a pane's branch, or press <kbd>⌥</kbd> <kbd>⌘</kbd> <kbd>G</kbd>, to show the Changes tab with the diffs beside the panes. It lists the files that changed, in their folders, with what they add and remove, since one of:
 
-- **Last Turn**: where the session's agent last started working, so you see what it did in its latest turn, and nothing that changed before it. Kero takes a snapshot of the worktree as the agent starts, without touching your index or files.
+- **Last Turn**: where the session's agent last started working, so you see what it did in its latest turn, and nothing that changed before it. Kova takes a snapshot of the worktree as the agent starts, without touching your index or files.
 - **Uncommitted**: the last commit, untracked files included.
 - **Branch**: where the branch left the repository's default branch, as a pull request would show it.
 
@@ -40,7 +40,7 @@ Revert works only while no agent in the session is working, so it never races an
 
 ## Files
 
-Press <kbd>⌥</kbd> <kbd>⌘</kbd> <kbd>E</kbd> for the Files tab: the folder of the pane you're in, its whole worktree in a git repository. Click a folder to unfold it, and a file to open it beside the panes, where you can find (<kbd>⌘</kbd> <kbd>F</kbd>) in it and edit it. The file follows its changes while you read it. What git ignores shows faded, and `.git` doesn't show. Drag a file or folder onto a pane to type its path there, quoted for the pane's shell, as a file dropped from Finder or Explorer does. Drop files or folders from Finder or Explorer on a folder in the tree to copy them into it, on a file to copy them beside it, or below the rows to copy them into the root. If a name is already there, Kero asks whether to replace it or skip it. On a remote host this doesn't work yet.
+Press <kbd>⌥</kbd> <kbd>⌘</kbd> <kbd>E</kbd> for the Files tab: the folder of the pane you're in, its whole worktree in a git repository. Click a folder to unfold it, and a file to open it beside the panes, where you can find (<kbd>⌘</kbd> <kbd>F</kbd>) in it and edit it. The file follows its changes while you read it. What git ignores shows faded, and `.git` doesn't show. Drag a file or folder onto a pane to type its path there, quoted for the pane's shell, as a file dropped from Finder or Explorer does. Drop files or folders from Finder or Explorer on a folder in the tree to copy them into it, on a file to copy them beside it, or below the rows to copy them into the root. If a name is already there, Kova asks whether to replace it or skip it. On a remote host this doesn't work yet.
 
 The buttons above the tree make a new file or folder at its top, and a file's or folder's menu (right-click) makes one in its folder, renames it, or deletes it. Type the name where it will show, and press <kbd>Return</kbd>: a name like `docs/notes.md` makes the folders in it too, and a new file opens beside the panes. Delete asks first, and moves what you delete to the Trash. On a remote host, which has no Trash to move it to, it's deleted for good.
 
@@ -48,7 +48,7 @@ The menu also opens a file in the app the system opens it with, shows it in Find
 
 ## Editing
 
-A file you open from Files, and the new side of a diff in Changes, edit as in VS Code or Zed. Press <kbd>⌘</kbd> <kbd>S</kbd> to save the file you're in. Until you do, a dot takes the place of the card's <kbd>×</kbd>, and of a diff's file name. Closing the card, or opening another file in its place, asks whether to save your changes first. Quitting Kero doesn't: your unsaved changes are still there, unsaved, when you open it again, with the files they're in.
+A file you open from Files, and the new side of a diff in Changes, edit as in VS Code or Zed. Press <kbd>⌘</kbd> <kbd>S</kbd> to save the file you're in. Until you do, a dot takes the place of the card's <kbd>×</kbd>, and of a diff's file name. Closing the card, or opening another file in its place, asks whether to save your changes first. Quitting Kova doesn't: your unsaved changes are still there, unsaved, when you open it again, with the files they're in.
 
 While you haven't changed a file, it follows its changes on disk. Once you have, your version stays, and if an agent or another program changed the file meanwhile, saving asks whether to overwrite it or to discard your changes for the file as it is now.
 
@@ -58,38 +58,38 @@ While you haven't changed a file, it follows its changes on disk. Once you have,
 
 Agents working side by side in one checkout trip over each other's changes. **Session › New Session in Worktree…** (<kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>T</kbd>) asks for a branch name, then starts a session in a git worktree of its own: a folder checking out that new branch, from the repository's default branch.
 
-- The worktree goes in `.kero/worktrees/<branch>` inside the repository, which Kero ignores through `.git/info/exclude`, not your `.gitignore`. Set `worktree-dir` to put worktrees elsewhere.
+- The worktree goes in `.kova/worktrees/<branch>` inside the repository, which Kova ignores through `.git/info/exclude`, not your `.gitignore`. Set `worktree-dir` to put worktrees elsewhere.
 - Set `worktree-base = current` to branch from the session you're in instead of the default branch.
 - The session joins the repository's project, and the sidebar shows its branch.
 
 Closing the session asks whether its worktree goes too:
 
 - **Nothing uncommitted:** Remove Worktree is the default. The branch goes with it once it's merged; otherwise it stays, with its commits.
-- **Uncommitted changes:** Kero says how many files would be lost, and Keep Worktree is the default.
-- **Another session works in the worktree:** it stays, and Kero doesn't ask.
+- **Uncommitted changes:** Kova says how many files would be lost, and Keep Worktree is the default.
+- **Another session works in the worktree:** it stays, and Kova doesn't ask.
 
 From the command line:
 
 ```sh
-kero new --worktree fix-login -- claude   # a session on a new branch, in its own worktree
-kero new --worktree fix-login --base dev  # branch from dev
-kero close fix-login --remove-worktree    # close it and remove the worktree
-kero close fix-login --remove-worktree --force   # even with uncommitted changes
+kova new --worktree fix-login -- claude   # a session on a new branch, in its own worktree
+kova new --worktree fix-login --base dev  # branch from dev
+kova close fix-login --remove-worktree    # close it and remove the worktree
+kova close fix-login --remove-worktree --force   # even with uncommitted changes
 ```
 
 ## From the command line
 
-`kero diff` prints a pane's changes as `git diff` does, untracked files included:
+`kova diff` prints a pane's changes as `git diff` does, untracked files included:
 
 ```sh
-kero diff                       # this pane's uncommitted changes
-kero diff --turn                # what its agent changed in its last turn
-kero diff review --branch       # the review session's changes since the default branch
-kero diff src/auth              # just these paths
+kova diff                       # this pane's uncommitted changes
+kova diff --turn                # what its agent changed in its last turn
+kova diff review --branch       # the review session's changes since the default branch
+kova diff src/auth              # just these paths
 ```
 
-`kero status --json` and `kero ls --json` include each pane's branch and changes as `git`.
+`kova status --json` and `kova ls --json` include each pane's branch and changes as `git`.
 
 ## Turning it off
 
-Set `git-status = false`, or turn off **Show git status** in Settings, to stop Kero running git in your repositories.
+Set `git-status = false`, or turn off **Show git status** in Settings, to stop Kova running git in your repositories.

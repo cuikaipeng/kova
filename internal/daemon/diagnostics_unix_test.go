@@ -47,16 +47,16 @@ func TestRestoreDiagnostics(t *testing.T) {
 			var output bytes.Buffer
 			d.log = log.New(&output, "", 0)
 			argsPath := filepath.Join(d.dir, "args")
-			t.Setenv("KERO_TEST_ARGS", argsPath)
-			t.Setenv("KERO_TEST_PRIVATE", "private-environment-value")
+			t.Setenv("KOVA_TEST_ARGS", argsPath)
+			t.Setenv("KOVA_TEST_PRIVATE", "private-environment-value")
 			// Capture the actual PTY argv without running an installed agent or
 			// loading the user's shell profile. The name sh selects POSIX argv.
 			shell := filepath.Join(d.dir, "sh")
-			if err := os.WriteFile(shell, []byte("#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$KERO_TEST_ARGS\"\nprintf 'END\\n' >> \"$KERO_TEST_ARGS\"\nexec /bin/cat\n"), 0o700); err != nil {
+			if err := os.WriteFile(shell, []byte("#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$KOVA_TEST_ARGS\"\nprintf 'END\\n' >> \"$KOVA_TEST_ARGS\"\nexec /bin/cat\n"), 0o700); err != nil {
 				t.Fatal(err)
 			}
 			config := fmt.Sprintf("command = %s\nresume-agents = %t\n", shell, !tc.disable)
-			if err := os.WriteFile(os.Getenv("KERO_CONFIG"), []byte(config), 0o600); err != nil {
+			if err := os.WriteFile(os.Getenv("KOVA_CONFIG"), []byte(config), 0o600); err != nil {
 				t.Fatal(err)
 			}
 			sp := savedPane{ID: "pane", Dir: d.dir, Command: []string{"private-command-payload"}, Agent: tc.agent, Cols: 80, Rows: 24}
@@ -82,7 +82,7 @@ func TestRestoreDiagnostics(t *testing.T) {
 				p.close()
 				if p.proc != nil {
 					select {
-					case <-p.proc.exited:
+					case <-p.proc.Exited():
 					case <-time.After(5 * time.Second):
 						t.Error("fixture shell did not exit")
 					}
@@ -142,7 +142,7 @@ func TestRestoreDiagnostics(t *testing.T) {
 
 // Run owns signals and background goroutines, so exercise it in a subprocess.
 func TestDaemonDiagnosticsProcess(t *testing.T) {
-	if os.Getenv("KERO_TEST_DAEMON") != "1" {
+	if os.Getenv("KOVA_TEST_DAEMON") != "1" {
 		return
 	}
 	if err := Run(Options{Serve: true}); err != nil {
@@ -161,11 +161,11 @@ func TestDaemonRunDiagnostics(t *testing.T) {
 	}
 	t.Cleanup(func() { os.RemoveAll(socketDir) })
 	sock := filepath.Join(socketDir, "s")
-	t.Setenv("KERO_HOME", dir)
-	t.Setenv("KERO_CONFIG", filepath.Join(dir, "config"))
-	t.Setenv("KERO_SOCKET", sock)
-	t.Setenv("KERO_TEST_DAEMON", "1")
-	t.Setenv("KERO_TAKEOVER", "")
+	t.Setenv("KOVA_HOME", dir)
+	t.Setenv("KOVA_CONFIG", filepath.Join(dir, "config"))
+	t.Setenv("KOVA_SOCKET", sock)
+	t.Setenv("KOVA_TEST_DAEMON", "1")
+	t.Setenv("KOVA_TAKEOVER", "")
 	newCommand := func() *exec.Cmd {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		t.Cleanup(cancel)
@@ -220,13 +220,13 @@ func TestDaemonRunDiagnostics(t *testing.T) {
 		}
 	}
 	readLog := func() string {
-		b, err := os.ReadFile(filepath.Join(dir, "kerod.log"))
+		b, err := os.ReadFile(filepath.Join(dir, "kovad.log"))
 		if err != nil {
 			t.Fatal(err)
 		}
 		return string(b)
 	}
-	marker := filepath.Join(dir, "kerod.running")
+	marker := filepath.Join(dir, "kovad.running")
 	first, firstDone := start()
 	if strings.Contains(readLog(), "previous daemon exit was unclean") {
 		t.Error("first start reported an unclean exit")
@@ -236,7 +236,7 @@ func TestDaemonRunDiagnostics(t *testing.T) {
 		t.Errorf("running daemon has no run marker: %v", err)
 	}
 	out, err := newCommand().CombinedOutput()
-	if err == nil || !strings.Contains(string(out), "kerod is already running") {
+	if err == nil || !strings.Contains(string(out), "kovad is already running") {
 		t.Fatalf("duplicate daemon: %v, %s", err, out)
 	}
 	after, err := os.Stat(marker)

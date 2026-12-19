@@ -54,7 +54,7 @@ func (a *App) startCreate(s *proto.Session, pane, dir, rel string, folder bool) 
 		op = editNewFolder
 	}
 	a.side.files.edit = &nameEdit{op: op, session: s.ID, pane: pane, host: h.name, dir: dir, rel: rel}
-	a.side.files.open[filesKey(h, dir)] = true
+	a.side.files.open[filesKeyFor(h, a.paneByID(pane), dir)] = true
 }
 
 // startRenameEntry puts the field for an entry's new name in its place.
@@ -117,17 +117,19 @@ func (a *App) commitName() {
 	if cl == nil {
 		return
 	}
+	paneObj := a.paneByID(e.pane)
+	paneArg := a.sshPaneArg(e.pane)
 	to := e.dir
 	for _, p := range parts {
-		to = h.joinPath(to, p)
+		to = filesJoin(h, paneObj, to, p)
 	}
 	rel := path.Join(append([]string{e.rel}, parts...)...)
 	go func() {
 		var err error
 		if e.op == editRename {
-			err = cl.Call("fs.rename", proto.FSRenameParams{From: e.path, To: to}, nil)
+			err = cl.Call("fs.rename", proto.FSRenameParams{Pane: paneArg, From: e.path, To: to}, nil)
 		} else {
-			err = cl.Call("fs.create", proto.FSCreateParams{Path: to, Dir: e.op == editNewFolder}, nil)
+			err = cl.Call("fs.create", proto.FSCreateParams{Pane: paneArg, Path: to, Dir: e.op == editNewFolder}, nil)
 		}
 		a.update(func() {
 			if err != nil {
@@ -141,9 +143,9 @@ func (a *App) commitName() {
 			fs.gen++ // the folders list anew
 			switch e.op {
 			case editRename:
-				a.renamed(h, e.path, to, e.oldRel, rel)
+				a.renamedPane(h, e.pane, e.path, to, e.oldRel, rel)
 			case editNewFolder:
-				fs.open[filesKey(h, to)] = true
+				fs.open[filesKeyFor(h, a.paneByID(e.pane), to)] = true
 			default:
 				// A new file opens, as the user is to write it.
 				if s := a.session(e.session); s != nil {
@@ -173,6 +175,10 @@ func (a *App) fileTargets(v *sideView) []editTarget {
 // renamed follows an entry of a host renamed, from to to: the files the
 // viewers show in it, edits and all, and its folders unfolded.
 func (a *App) renamed(h *host, from, to, fromRel, toRel string) {
+	a.renamedPane(h, "", from, to, fromRel, toRel)
+}
+
+func (a *App) renamedPane(h *host, pane, from, to, fromRel, toRel string) {
 	moved := func(p string) (string, bool) {
 		switch {
 		case p == from:
@@ -182,9 +188,11 @@ func (a *App) renamed(h *host, from, to, fromRel, toRel string) {
 		}
 		return p, false
 	}
+	paneObj := a.paneByID(pane)
+	isSSH := paneObj != nil && paneObj.IsSSH()
 	for _, v := range a.side.views {
 		fv := v.file
-		if fv == nil || a.hostOf(fv.pane) != h {
+		if fv == nil || a.hostOf(fv.pane) != h || isSSH && fv.pane != pane {
 			continue
 		}
 		if p, ok := moved(fv.path); ok {
@@ -193,11 +201,11 @@ func (a *App) renamed(h *host, from, to, fromRel, toRel string) {
 		}
 	}
 	fs := &a.side.files
-	prefix := filesKey(h, "")
+	prefix := filesKeyFor(h, paneObj, "")
 	for k := range fs.open {
 		if p, ok := moved(strings.TrimPrefix(k, prefix)); ok && strings.HasPrefix(k, prefix) {
 			delete(fs.open, k)
-			fs.open[filesKey(h, p)] = true
+			fs.open[filesKeyFor(h, paneObj, p)] = true
 		}
 	}
 }
@@ -206,6 +214,7 @@ func (a *App) renamed(h *host, from, to, fromRel, toRel string) {
 // machine, for good for a remote host's.
 func (a *App) askDelete(pane string, it fileItem) {
 	h := a.hostOf(pane)
+	remoteLike := h.remote() || a.isSSHPane(pane)
 	title := locales.FilesDeleteFileTitle(it.Name)
 	if it.Dir {
 		title = locales.FilesDeleteFolderTitle(it.Name)
@@ -214,7 +223,7 @@ func (a *App) askDelete(pane string, it fileItem) {
 	if runtime.GOOS == "windows" {
 		detail, action = locales.FilesDeleteRecycleDetail(), locales.FilesMoveToRecycleBin()
 	}
-	if h.remote() {
+	if remoteLike {
 		detail, action = locales.FilesDeleteForGoodDetail(), locales.FilesDelete()
 	}
 	a.confirm = &confirmation{
@@ -223,20 +232,22 @@ func (a *App) askDelete(pane string, it fileItem) {
 		detail:  detail,
 		action:  action,
 		destroy: true,
-		run:     func() { a.deleteEntry(h, it) },
+		run:     func() { a.deleteEntry(h, pane, it) },
 	}
 }
 
 // deleteEntry deletes a file or folder, as askDelete says.
-func (a *App) deleteEntry(h *host, it fileItem) {
+func (a *App) deleteEntry(h *host, pane string, it fileItem) {
 	cl := h.cl
-	if cl == nil && h.remote() {
+	paneArg := a.sshPaneArg(pane)
+	remoteLike := h.remote() || paneArg != ""
+	if cl == nil && remoteLike {
 		return
 	}
 	go func() {
 		var err error
-		if h.remote() {
-			err = cl.Call("fs.delete", proto.FSDeleteParams{Path: it.path}, nil)
+		if remoteLike {
+			err = cl.Call("fs.delete", proto.FSDeleteParams{Pane: paneArg, Path: it.path}, nil)
 		} else {
 			err = mygo.Shell.TrashItem(it.path)
 		}
@@ -248,7 +259,7 @@ func (a *App) deleteEntry(h *host, it fileItem) {
 			a.side.files.gen++
 			// A file a viewer shows is gone: read anew, it says so.
 			for _, v := range a.side.views {
-				if fv := v.file; fv != nil && a.hostOf(fv.pane) == h && (fv.path == it.path || withinDir(fv.path, it.path)) {
+				if fv := v.file; fv != nil && a.hostOf(fv.pane) == h && (paneArg == "" || fv.pane == pane) && (fv.path == it.path || withinDir(fv.path, it.path)) {
 					fv.fetched = time.Time{}
 				}
 			}
@@ -263,7 +274,23 @@ func (a *App) deleteEntry(h *host, it fileItem) {
 // row's rename and delete.
 func (a *App) entryMenu(m *ui.Menu, s *proto.Session, pane string, it fileItem) {
 	h := a.hostOf(pane)
-	if !h.remote() {
+	isSSH := a.isSSHPane(pane)
+	dir, rel := it.parent, it.parentRel
+	if it.Dir {
+		dir, rel = it.path, it.rel
+	}
+	if isSSH {
+		if m.Item(locales.SftpDownload()).Chosen() {
+			a.sftpDownloadEntry(pane, it)
+		}
+		if m.Item(locales.SftpUpload()).Chosen() {
+			a.sftpUploadPrompt(pane, dir)
+		}
+		if m.Item(locales.SftpUploadFolder()).Chosen() {
+			a.sftpUploadFolderPrompt(pane, dir)
+		}
+		m.Separator()
+	} else if !h.remote() {
 		if m.Item(locales.FilesOpenDefault()).Chosen() {
 			openPath(it.path)
 		}
@@ -281,10 +308,6 @@ func (a *App) entryMenu(m *ui.Menu, s *proto.Session, pane string, it fileItem) 
 	m.Separator()
 	if m.Item(locales.FilesSendToAgent()).Chosen() {
 		a.insertPath(s.ID, pane, fileDrag{host: h.name, path: it.path})
-	}
-	dir, rel := it.parent, it.parentRel
-	if it.Dir {
-		dir, rel = it.path, it.rel
 	}
 	if m.Item(locales.FilesNewFile()).Chosen() {
 		a.startCreate(s, pane, dir, rel, false)

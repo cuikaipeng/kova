@@ -37,6 +37,12 @@ type filesState struct {
 	shown, showed bool
 	// edit is the name the user types in the tree (files_ops.go).
 	edit *nameEdit
+	// SFTP navigation and transfer state for built-in SSH panes.
+	sftpRoots       map[string]string
+	sftpLastTermDir map[string]string
+	sftpPathEdit    string
+	sftpPathKey     string
+	sftpBusy        string
 }
 
 // dirList is a folder as kerod listed it.
@@ -91,9 +97,58 @@ const maxView = 4 << 20
 // filesKey keys a path of a host.
 func filesKey(h *host, p string) string { return h.name + "\x00" + p }
 
+// filesKeyFor keys a path scoped to an SSH pane when p is an SSH pane, else
+// its host, so multiple SSH sessions never collide on paths like /etc or /tmp.
+func filesKeyFor(h *host, p *proto.Pane, dir string) string {
+	if p != nil && p.IsSSH() {
+		return "ssh:" + p.ID + "\x00" + dir
+	}
+	return filesKey(h, dir)
+}
+
+func filesJoin(h *host, p *proto.Pane, dir, name string) string {
+	if p != nil && p.IsSSH() {
+		return path.Join(dir, name)
+	}
+	return h.joinPath(dir, name)
+}
+
 // filesRoot is the folder the Files tab shows, and the pane it is of: the
-// worktree of the one the user is in, else its directory.
+// worktree of the one the user is in, else its directory (or browsed SFTP
+// root for an SSH pane).
 func (a *App) filesRoot(s *proto.Session) (*proto.Pane, string) {
+	if p := s.PaneByID(a.focusOf(s)); p != nil && p.IsSSH() {
+		fs := &a.side.files
+		if p.Dir != "" {
+			if fs.sftpLastTermDir == nil {
+				fs.sftpLastTermDir = map[string]string{}
+			}
+			if prev, ok := fs.sftpLastTermDir[p.ID]; !ok || prev != p.Dir {
+				fs.sftpLastTermDir[p.ID] = p.Dir
+				if fs.sftpRoots == nil {
+					fs.sftpRoots = map[string]string{}
+				}
+				// Automatically follow terminal cd changes unless the user already
+				// manually navigated SFTP before the initial terminal Dir arrived.
+				if ok || fs.sftpRoots[p.ID] == "" || fs.sftpRoots[p.ID] == "~" || fs.sftpRoots[p.ID] == p.SSH.Home {
+					if ok && fs.sftpRoots[p.ID] != p.Dir {
+						fs.gen++
+					}
+					fs.sftpRoots[p.ID] = p.Dir
+				}
+			}
+		}
+		if r := fs.sftpRoots[p.ID]; r != "" {
+			return p, r
+		}
+		if p.Dir != "" {
+			return p, p.Dir
+		}
+		if p.SSH.Home != "" {
+			return p, p.SSH.Home
+		}
+		return p, "~"
+	}
 	p := withGit(s, s.PaneByID(a.focusOf(s)))
 	switch {
 	case p == nil:
@@ -119,6 +174,24 @@ func (a *App) filesSide(c *ui.Context, pal *palette, s *proto.Session) {
 		a.sideMessage(c, pal, locales.FilesNoFolder(), "")
 		return
 	}
+	isSSH := p != nil && p.IsSSH()
+	if isSSH && p.SSH.State != "connected" {
+		if p.SSH.State == "connecting" {
+			ui.Column(c).Grow(1).Center().Gap(8).Children(func() {
+				ui.Spinner(c)
+				ui.Text(c, locales.SshConnecting()).FontSize(12.5).TextColor(pal.textMuted)
+			})
+			return
+		}
+		ui.Column(c).Grow(1).Center().Padding(20).Gap(10).Children(func() {
+			ui.Text(c, locales.SftpDisconnected()).FontSize(13.5).FontWeight(600).TextColor(pal.text)
+			ui.Text(c, locales.SftpDisconnectedDetail()).FontSize(12.5).TextColor(pal.textMuted).TextAlign(ui.Center).LineHeight(1.4)
+			if button(c, "sftp-reconnect-"+p.ID, locales.SshReconnect(), "", true, pal) {
+				a.reconnectSSHPane(p.ID, nil)
+			}
+		})
+		return
+	}
 	h := a.hostOf(p.ID)
 	if fs.dirs == nil || len(fs.dirs) > 2000 {
 		fs.dirs = map[string]*dirList{}
@@ -128,7 +201,7 @@ func (a *App) filesSide(c *ui.Context, pal *palette, s *proto.Session) {
 	}
 	stamp := gitStamp(p.Git)
 	working := sessionWorking(s)
-	if working {
+	if working && !isSSH {
 		c.After(5 * time.Second)
 	}
 	asking := 0
@@ -141,11 +214,11 @@ func (a *App) filesSide(c *ui.Context, pal *palette, s *proto.Session) {
 	// as the tab shows anew, and every few seconds while an agent works,
 	// a few at a time.
 	list := func(dir string) *dirList {
-		l := fs.dirs[filesKey(h, dir)]
-		stale := l == nil || !l.busy && (l.stamp != stamp || l.gen != fs.gen || working && time.Since(l.fetched) > 5*time.Second)
+		l := fs.dirs[filesKeyFor(h, p, dir)]
+		stale := l == nil || !l.busy && (l.stamp != stamp || l.gen != fs.gen || !isSSH && working && time.Since(l.fetched) > 5*time.Second)
 		if stale && asking < 4 && h.cl != nil {
 			asking++
-			l = a.fetchDir(h, dir, p.Git != nil, stamp)
+			l = a.fetchDir(h, p, dir, p.Git != nil, stamp)
 		}
 		return l
 	}
@@ -161,16 +234,16 @@ func (a *App) filesSide(c *ui.Context, pal *palette, s *proto.Session) {
 			return
 		}
 		// A new entry's name, at the top of its folder.
-		if e := fs.edit; e != nil && e.op != editRename && e.host == h.name && e.dir == dir {
+		if e := fs.edit; e != nil && e.op != editRename && e.host == h.name && (!isSSH || e.pane == p.ID) && e.dir == dir {
 			items = append(items, fileItem{FSEntry: proto.FSEntry{Dir: e.op == editNewFolder}, rel: rel + "/+", parent: dir, parentRel: rel, depth: depth, edit: true})
 		}
 		for _, e := range l.entries {
 			if e.Dir && e.Name == ".git" {
 				continue
 			}
-			it := fileItem{FSEntry: e, path: h.joinPath(dir, e.Name), rel: path.Join(rel, e.Name), parent: dir, parentRel: rel, depth: depth}
-			it.open = e.Dir && fs.open[filesKey(h, it.path)]
-			it.edit = fs.edit != nil && fs.edit.op == editRename && fs.edit.host == h.name && fs.edit.path == it.path
+			it := fileItem{FSEntry: e, path: filesJoin(h, p, dir, e.Name), rel: path.Join(rel, e.Name), parent: dir, parentRel: rel, depth: depth}
+			it.open = e.Dir && fs.open[filesKeyFor(h, p, it.path)]
+			it.edit = fs.edit != nil && fs.edit.op == editRename && fs.edit.host == h.name && (!isSSH || fs.edit.pane == p.ID) && fs.edit.path == it.path
 			items = append(items, it)
 			if it.open {
 				walk(it.path, it.rel, depth+1)
@@ -179,20 +252,79 @@ func (a *App) filesSide(c *ui.Context, pal *palette, s *proto.Session) {
 	}
 	walk(root, "", 0)
 
-	ui.Row(c.Key("root")).Height(28).Shrink(0).Padding(0, 10, 6, 16).Gap(0).AlignItems(ui.Center).Children(func() {
-		ui.Text(c, h.shortDir(root)).FontSize(12.5).TextColor(pal.textFaint).SingleLine().Ellipsis("…").MinWidth(0).Grow(1).Tooltip(root)
-		iconButton(c, "new-file", newFileIcon, locales.FilesNewFile(), pal, func() { a.startCreate(s, p.ID, root, "", false) })
-		iconButton(c, "new-folder", newFolderIcon, locales.FilesNewFolder(), pal, func() { a.startCreate(s, p.ID, root, "", true) })
-		iconButton(c, "fold-folders", collapseIcon, locales.FilesCollapseFolders(), pal, func() {
-			prefix := filesKey(h, root)
-			for k := range fs.open {
-				if strings.HasPrefix(k, prefix) {
-					delete(fs.open, k)
+	if isSSH {
+		pathKey := p.ID + "\x00" + root
+		if fs.sftpPathKey != pathKey {
+			fs.sftpPathKey = pathKey
+			fs.sftpPathEdit = root
+		}
+		ui.Column(c.Key("sftp-head")).Shrink(0).Padding(0, 10, 6, 12).Gap(4).Children(func() {
+			ui.Row(c).Gap(4).AlignItems(ui.Center).Children(func() {
+				textField(c, "sftp-path", &fs.sftpPathEdit, locales.SftpPathPlaceholder(), 0, pal).Font("monospace").OnSubmit(func() {
+					a.setSFTPRoot(p.ID, fs.sftpPathEdit)
+				})
+			})
+			ui.Row(c).Height(26).Gap(0).AlignItems(ui.Center).Children(func() {
+				iconButton(c, "sftp-up", upFolderIcon, locales.SftpGoUp(), pal, func() {
+					parent := path.Dir(root)
+					if parent == "" || parent == "." {
+						parent = "/"
+					}
+					a.setSFTPRoot(p.ID, parent)
+				})
+				iconButton(c, "sftp-home", homeIcon, locales.SftpGoHome(), pal, func() {
+					home := p.SSH.Home
+					if home == "" {
+						home = "~"
+					}
+					a.setSFTPRoot(p.ID, home)
+				})
+				rootBtn := ui.ButtonBase(c.Key("sftp-root")).Size(24, 24).Radius(6).Center().TextColor(pal.textMuted).Label(locales.SftpGoRoot()).Tooltip(locales.SftpGoRoot())
+				if rootBtn.Hovered() {
+					rootBtn.Background(pal.rowHover).TextColor(pal.text)
 				}
+				rootBtn.Children(func() { ui.Text(c, "/").Font("monospace").FontSize(12.5).FontWeight(600) })
+				if rootBtn.Clicked() {
+					a.setSFTPRoot(p.ID, "/")
+				}
+				iconButton(c, "sftp-refresh", reloadIcon, locales.SftpRefresh(), pal, func() { fs.gen++ })
+				ui.Spacer(c)
+				iconButton(c, "sftp-upload", uploadIcon, locales.SftpUpload(), pal, func() { a.sftpUploadPrompt(p.ID, root) })
+				iconButton(c, "sftp-upload-folder", uploadFolderIcon, locales.SftpUploadFolder(), pal, func() { a.sftpUploadFolderPrompt(p.ID, root) })
+				iconButton(c, "new-file", newFileIcon, locales.FilesNewFile(), pal, func() { a.startCreate(s, p.ID, root, "", false) })
+				iconButton(c, "new-folder", newFolderIcon, locales.FilesNewFolder(), pal, func() { a.startCreate(s, p.ID, root, "", true) })
+				iconButton(c, "fold-folders", collapseIcon, locales.FilesCollapseFolders(), pal, func() {
+					prefix := filesKeyFor(h, p, root)
+					for k := range fs.open {
+						if strings.HasPrefix(k, prefix) {
+							delete(fs.open, k)
+						}
+					}
+				})
+			})
+			if fs.sftpBusy != "" {
+				ui.Row(c).Gap(6).AlignItems(ui.Center).Padding(2, 4).Children(func() {
+					ui.Spinner(c).Size(11, 11)
+					ui.Text(c, fs.sftpBusy).FontSize(11.5).TextColor(pal.textMuted)
+				})
 			}
 		})
-	})
-	if l := fs.dirs[filesKey(h, root)]; l == nil || l.entries == nil {
+	} else {
+		ui.Row(c.Key("root")).Height(28).Shrink(0).Padding(0, 10, 6, 16).Gap(0).AlignItems(ui.Center).Children(func() {
+			ui.Text(c, h.shortDir(root)).FontSize(12.5).TextColor(pal.textFaint).SingleLine().Ellipsis("…").MinWidth(0).Grow(1).Tooltip(root)
+			iconButton(c, "new-file", newFileIcon, locales.FilesNewFile(), pal, func() { a.startCreate(s, p.ID, root, "", false) })
+			iconButton(c, "new-folder", newFolderIcon, locales.FilesNewFolder(), pal, func() { a.startCreate(s, p.ID, root, "", true) })
+			iconButton(c, "fold-folders", collapseIcon, locales.FilesCollapseFolders(), pal, func() {
+				prefix := filesKey(h, root)
+				for k := range fs.open {
+					if strings.HasPrefix(k, prefix) {
+						delete(fs.open, k)
+					}
+				}
+			})
+		})
+	}
+	if l := fs.dirs[filesKeyFor(h, p, root)]; l == nil || l.entries == nil {
 		switch {
 		case l != nil && l.err != "" && !l.busy:
 			a.sideMessage(c, pal, locales.FilesCantReadFolder(), l.err)
@@ -205,10 +337,10 @@ func (a *App) filesSide(c *ui.Context, pal *palette, s *proto.Session) {
 	if fs.places == nil {
 		fs.places = map[string]*ui.ListState{}
 	}
-	ls := fs.places[filesKey(h, root)]
+	ls := fs.places[filesKeyFor(h, p, root)]
 	if ls == nil {
 		ls = &ui.ListState{}
-		fs.places[filesKey(h, root)] = ls
+		fs.places[filesKeyFor(h, p, root)] = ls
 	}
 	ls.Key = func(i int) any { return treeKey{items[i].rel, items[i].Dir} }
 	var shown string
@@ -224,7 +356,7 @@ func (a *App) filesSide(c *ui.Context, pal *palette, s *proto.Session) {
 		case it.err != "":
 			ui.Text(c, it.err).FontSize(12).TextColor(pal.textFaint).SingleLine().Ellipsis("…").Padding(4, 8, 4, 6+12*float32(it.depth)+28).Tooltip(it.err)
 		case it.Dir:
-			key := filesKey(h, it.path)
+			key := filesKeyFor(h, p, it.path)
 			row := a.treeFolder(c, pal, it.Name, it.rel, it.depth, it.open, it.Ignored, func() {
 				if it.open {
 					delete(fs.open, key)
@@ -306,9 +438,9 @@ func (a *App) treeEntry(c *ui.Context, pal *palette, it fileItem, current bool, 
 
 // fetchDir asks kerod for a folder's entries, dotfiles too, marking what
 // git ignores in a worktree.
-func (a *App) fetchDir(h *host, dir string, ignored bool, stamp string) *dirList {
+func (a *App) fetchDir(h *host, p *proto.Pane, dir string, ignored bool, stamp string) *dirList {
 	fs := &a.side.files
-	key := filesKey(h, dir)
+	key := filesKeyFor(h, p, dir)
 	l := fs.dirs[key]
 	if l == nil {
 		l = &dirList{}
@@ -316,9 +448,13 @@ func (a *App) fetchDir(h *host, dir string, ignored bool, stamp string) *dirList
 	}
 	l.busy = true
 	gen, cl := fs.gen, h.cl
+	paneArg := ""
+	if p != nil && p.IsSSH() {
+		paneArg = p.ID
+	}
 	go func() {
 		var res proto.FSList
-		err := cl.Call("fs.list", proto.FSListParams{Dir: dir, Hidden: true, Ignored: ignored}, &res)
+		err := cl.Call("fs.list", proto.FSListParams{Pane: paneArg, Dir: dir, Hidden: true, Ignored: ignored}, &res)
 		a.update(func() {
 			l.busy, l.fetched, l.stamp, l.gen = false, time.Now(), stamp, gen
 			if err != nil {
@@ -326,6 +462,21 @@ func (a *App) fetchDir(h *host, dir string, ignored bool, stamp string) *dirList
 				return
 			}
 			l.entries, l.err = res.Entries, ""
+			if paneArg != "" && res.Dir != "" && res.Dir != dir {
+				if fs.sftpRoots == nil {
+					fs.sftpRoots = map[string]string{}
+				}
+				if fs.sftpRoots[paneArg] == "" || fs.sftpRoots[paneArg] == dir {
+					fs.sftpRoots[paneArg] = res.Dir
+				}
+				// Mirror listing under canonical resolved path so the next frame doesn't refetch immediately.
+				fs.dirs[filesKeyFor(h, p, res.Dir)] = &dirList{
+					entries: res.Entries,
+					stamp:   stamp,
+					gen:     gen,
+					fetched: l.fetched,
+				}
+			}
 		})
 	}()
 	return l
@@ -356,7 +507,10 @@ func (a *App) fileViewer(c *ui.Context, pal *palette, s *proto.Session, fv *file
 		}
 	}, func() {
 		a.wrapButton(c, pal)
-		if !h.remote() && !fv.gone {
+		if a.isSSHPane(fv.pane) && !fv.gone {
+			pid, full := fv.pane, fv.path
+			iconButton(c, "sftp-dl", downloadIcon, locales.SftpDownload(), pal, func() { a.sftpDownloadPath(pid, full) })
+		} else if !h.remote() && !fv.gone {
 			full := fv.path
 			iconButton(c, "open", openFileIcon, locales.ChangesOpenFile(), pal, func() { openPath(full) })
 		}
@@ -385,13 +539,14 @@ func (a *App) fileViewer(c *ui.Context, pal *palette, s *proto.Session, fv *file
 // its first, else as an edit, so that it stays scrolled where it was.
 func (a *App) loadFile(cl *client.Client, fv *fileView, stamp string) {
 	fv.busy = true
+	paneArg := a.sshPaneArg(fv.pane)
 	go func() {
 		var st proto.FSStat
 		var data []byte
-		err := cl.Call("fs.stat", proto.FSStatParams{Path: fv.path}, &st)
+		err := cl.Call("fs.stat", proto.FSStatParams{Pane: paneArg, Path: fv.path}, &st)
 		if err == nil && st.Exists && !st.Dir && st.Size <= maxView {
 			var r proto.FSRead
-			err = cl.Call("fs.read", proto.FSReadParams{Path: fv.path, Max: maxView}, &r)
+			err = cl.Call("fs.read", proto.FSReadParams{Pane: paneArg, Path: fv.path, Max: maxView}, &r)
 			data = r.Data
 		}
 		a.update(func() {

@@ -47,7 +47,7 @@ func configCmd(args []string) error {
 		for _, p := range problems {
 			fmt.Println(p)
 		}
-		// The user's agents, which kerod reads as it starts.
+		// The user's agents, which kovad reads as it starts.
 		file := settings.AgentsPath()
 		agents, bad := detect.Check(file)
 		if len(agents) > 0 {
@@ -87,7 +87,7 @@ func configCmd(args []string) error {
 		cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 		return cmd.Run()
 	}
-	return usageErr("kero config path|show [--defaults]|edit|check")
+	return usageErr("kova config path|show [--defaults]|edit|check")
 }
 
 // textEditor opens a text file in the system's text editor.

@@ -13,7 +13,7 @@ import (
 
 func testHook(t *testing.T, settings string) agentHook {
 	t.Helper()
-	t.Setenv("KERO_HOME", filepath.Join(t.TempDir(), "kero home"))
+	t.Setenv("KOVA_HOME", filepath.Join(t.TempDir(), "kova home"))
 	h := agentHook{"claude", filepath.Join(t.TempDir(), "settings.json")}
 	if settings != "" {
 		if err := os.WriteFile(h.file, []byte(settings), 0o600); err != nil {
@@ -34,7 +34,7 @@ func read(t *testing.T, path string) string {
 
 // Installing keeps the rest of the settings, in their order, and the
 // other hooks; installing again changes nothing; removing takes only
-// kero's out.
+// kova's out.
 func TestHookInstallKeepsSettings(t *testing.T) {
 	h := testHook(t, `{
   "model": "opus",
@@ -58,7 +58,7 @@ func TestHookInstallKeepsSettings(t *testing.T) {
 	if i, j, k := strings.Index(got, `"model"`), strings.Index(got, `"hooks"`), strings.Index(got, `"env"`); !(i < j && j < k) {
 		t.Fatalf("keys out of order:\n%s", got)
 	}
-	for _, want := range []string{`"say done"`, `"echo hi"`, `"matcher": "startup"`, `"timeout": 10`, "kero home/bin/kero' hook claude"} {
+	for _, want := range []string{`"say done"`, `"echo hi"`, `"matcher": "startup"`, `"timeout": 10`, "kova home/bin/kova' hook claude"} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("no %s in:\n%s", want, got)
 		}
@@ -73,7 +73,7 @@ func TestHookInstallKeepsSettings(t *testing.T) {
 		t.Fatal(err)
 	}
 	removed := read(t, h.file)
-	if strings.Contains(removed, "kero") || !strings.Contains(removed, `"echo hi"`) || !strings.Contains(removed, `"say done"`) {
+	if strings.Contains(removed, "kova") || !strings.Contains(removed, `"echo hi"`) || !strings.Contains(removed, `"say done"`) {
 		t.Fatalf("after remove:\n%s", removed)
 	}
 	if h.state() != "missing" {
@@ -81,10 +81,10 @@ func TestHookInstallKeepsSettings(t *testing.T) {
 	}
 }
 
-// Another kero's hook, as of a moved KERO_HOME, is outdated, and setup
+// Another kova's hook, as of a moved KOVA_HOME, is outdated, and setup
 // replaces it.
 func TestHookReplacesOutdated(t *testing.T) {
-	h := testHook(t, `{"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": "'/old/kero/bin/kero' hook claude", "timeout": 10}]}]}}`)
+	h := testHook(t, `{"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": "'/old/kova/bin/kova' hook claude", "timeout": 10}]}]}}`)
 	if st := h.state(); st != "outdated" {
 		t.Fatalf("state %s, want outdated", st)
 	}
@@ -92,7 +92,7 @@ func TestHookReplacesOutdated(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := read(t, h.file)
-	if strings.Contains(got, "/old/kero") || strings.Count(got, "hook claude") != 1 {
+	if strings.Contains(got, "/old/kova") || strings.Count(got, "hook claude") != 1 {
 		t.Fatalf("after install:\n%s", got)
 	}
 }
@@ -132,7 +132,7 @@ func TestHookRefusesBadSettings(t *testing.T) {
 func TestCodeBuddyIsNotAmongTheAgents(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
-	t.Setenv("KERO_HOME", filepath.Join(home, "kero"))
+	t.Setenv("KOVA_HOME", filepath.Join(home, "kova"))
 	for _, env := range []string{"CLAUDE_CONFIG_DIR", "CODEX_HOME", "PI_CODING_AGENT_DIR", "XDG_CONFIG_HOME", "CODEBUDDY_CONFIG_DIR"} {
 		t.Setenv(env, "")
 	}
@@ -158,11 +158,11 @@ func TestCodeBuddyIsNotAmongTheAgents(t *testing.T) {
 }
 
 // Pi's and OpenCode's plugins go in when the agent is installed, run
-// Kero's own kero command, and come out whole.
+// Kova's own kova command, and come out whole.
 func TestAgentPlugins(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
-	t.Setenv("KERO_HOME", filepath.Join(home, "kero"))
+	t.Setenv("KOVA_HOME", filepath.Join(home, "kova"))
 	for _, env := range []string{"CLAUDE_CONFIG_DIR", "CODEX_HOME", "PI_CODING_AGENT_DIR", "XDG_CONFIG_HOME"} {
 		t.Setenv(env, "")
 	}
@@ -193,8 +193,8 @@ func TestAgentPlugins(t *testing.T) {
 		p := it.(agentPlugin)
 		for name := range p.files {
 			b := read(t, filepath.Join(p.dir, name))
-			if strings.Contains(b, "__KERO__") || name != "package.json" && !strings.Contains(b, filepath.Join(home, "kero", "bin", "kero")) {
-				t.Fatalf("%s/%s runs no kero:\n%s", it.name(), name, b)
+			if strings.Contains(b, "__KOVA__") || name != "package.json" && !strings.Contains(b, filepath.Join(home, "kova", "bin", "kova")) {
+				t.Fatalf("%s/%s runs no kova:\n%s", it.name(), name, b)
 			}
 		}
 		if err := it.remove(); err != nil {
@@ -204,11 +204,11 @@ func TestAgentPlugins(t *testing.T) {
 			t.Fatalf("%s: %s after remove", it.name(), it.state())
 		}
 	}
-	if _, err := os.Stat(filepath.Join(home, ".config", "opencode", "plugins", "kero")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(home, ".config", "opencode", "plugins", "kova")); !os.IsNotExist(err) {
 		t.Fatal("OpenCode's plugin directory stayed")
 	}
 	if _, err := os.Stat(filepath.Join(home, ".pi", "agent", "extensions")); err != nil {
-		t.Fatal("Pi's extensions directory went with Kero's extension")
+		t.Fatal("Pi's extensions directory went with Kova's extension")
 	}
 }
 
@@ -216,7 +216,7 @@ func TestAgentPlugins(t *testing.T) {
 // through: the symlink stays, and the file it points to changes.
 func TestHookInstallThroughASymlink(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("KERO_HOME", filepath.Join(home, "kero"))
+	t.Setenv("KOVA_HOME", filepath.Join(home, "kova"))
 	dir := t.TempDir()
 	target := filepath.Join(dir, "dotfiles", "settings.json")
 	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
@@ -245,55 +245,55 @@ func TestHookInstallThroughASymlink(t *testing.T) {
 	}
 }
 
-// A hook of another program is not kero's, even when its name has
-// "kero" in it: the user's own hook is not kero's to take away.
+// A hook of another program is not kova's, even when its name has
+// "kova" in it: the user's own hook is not kova's to take away.
 func TestHookOfAnotherProgram(t *testing.T) {
 	h := agentHook{agent: "claude"}
 	for _, c := range []string{
-		"'/usr/local/bin/kero' hook claude",
-		"/usr/local/bin/kero hook claude",
-		"kero hook claude",
-		`"C:\Program Files\Kero\bin\kero.exe" hook claude`,
-		`cmd /d /c "C:\Program Files\Kero\bin\kero.exe" hook claude`,
+		"'/usr/local/bin/kova' hook claude",
+		"/usr/local/bin/kova hook claude",
+		"kova hook claude",
+		`"C:\Program Files\Kova\bin\kova.exe" hook claude`,
+		`cmd /d /c "C:\Program Files\Kova\bin\kova.exe" hook claude`,
 	} {
 		if !h.ours(c) {
-			t.Errorf("%q is kero's hook", c)
+			t.Errorf("%q is kova's hook", c)
 		}
 	}
 	for _, c := range []string{
-		"/usr/local/bin/kerouac hook claude",
-		"/opt/kero-notes/hook claude",
-		"my-kero hook claude",
-		"kero hook codex",
+		"/usr/local/bin/kovauac hook claude",
+		"/opt/kova-notes/hook claude",
+		"my-kova hook claude",
+		"kova hook codex",
 	} {
 		if h.ours(c) {
-			t.Errorf("%q is not kero's hook", c)
+			t.Errorf("%q is not kova's hook", c)
 		}
 	}
 }
 
 func TestMain(m *testing.M) {
-	// The kero command of TestCodexHookRunsInEveryShell: this test binary.
-	if os.Getenv("KERO_TEST_HOOK") == "1" {
+	// The kova command of TestCodexHookRunsInEveryShell: this test binary.
+	if os.Getenv("KOVA_TEST_HOOK") == "1" {
 		fmt.Println("hook ran:", strings.Join(os.Args[1:], " "))
 		os.Exit(0)
 	}
-	// A test binary is not a kerod. A command that finds none running
+	// A test binary is not a kovad. A command that finds none running
 	// starts one (client.StartDaemon) as this executable, with __kerod,
 	// and this one would run the tests again — each of which could start
 	// another, until the machine has no processes left to give. None of
-	// the tests wants a kerod started for it: those that reach one use a
+	// the tests wants a kovad started for it: those that reach one use a
 	// fake. Point the start at a program that cannot run, and refuse
 	// __kerod should anything start this binary anyway.
-	client.Exe = filepath.Join(os.TempDir(), fmt.Sprintf("kero-test-%d-is-not-kerod", os.Getpid()))
+	client.Exe = filepath.Join(os.TempDir(), fmt.Sprintf("kova-test-%d-is-not-kovad", os.Getpid()))
 	if len(os.Args) > 1 && os.Args[1] == "__kerod" {
-		fmt.Fprintln(os.Stderr, "the kero tests are not a kerod")
+		fmt.Fprintln(os.Stderr, "the kova tests are not a kovad")
 		os.Exit(1)
 	}
 	os.Exit(m.Run())
 }
 
-// A test binary is no kerod: started as one, it would run the tests
+// A test binary is no kovad: started as one, it would run the tests
 // again, and each of those could start another. TestMain points
 // client.Exe away from it; this keeps it so.
 func TestATestBinaryIsNotKerod(t *testing.T) {
@@ -302,6 +302,6 @@ func TestATestBinaryIsNotKerod(t *testing.T) {
 		t.Fatal(err)
 	}
 	if client.Exe == "" || client.Exe == exe {
-		t.Fatalf("a kerod that is not running would start %q, this test binary", client.Exe)
+		t.Fatalf("a kovad that is not running would start %q, this test binary", client.Exe)
 	}
 }

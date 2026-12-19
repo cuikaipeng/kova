@@ -1,24 +1,24 @@
 ---
 title: 設定
-description: Kero の設定ファイルと、そのキーとデフォルト値。
+description: Kova の設定ファイルと、そのキーとデフォルト値。
 ---
 
 # 設定
 
-Kero は設定をひとつのプレーンテキストファイルに保存します。設定ウインドウ（<kbd>⌘</kbd> <kbd>,</kbd>）はコメントと順序を保ったままこのファイルを編集し、手で編集したときは Kero が読み込み直します。
+Kova は設定をひとつのプレーンテキストファイルに保存します。設定ウインドウ（<kbd>⌘</kbd> <kbd>,</kbd>）はコメントと順序を保ったままこのファイルを編集し、手で編集したときは Kova が読み込み直します。
 
 ## ファイル
 
-Kero は次の順に優先して読み込みます:
+Kova は次の順に優先して読み込みます:
 
-1. `$KERO_CONFIG`
-2. `$XDG_CONFIG_HOME/kero/config`
-3. `~/.config/kero/config`
+1. `$KOVA_CONFIG`
+2. `$XDG_CONFIG_HOME/kova/config`
+3. `~/.config/kova/config`
 
 構文は Ghostty と同じです: 1 行に 1 つの `key = value`、コメントは `#`、リストを持つキーは行を繰り返します。Ghostty と同じ意味のキーには、Ghostty と同じ名前が付いています。
 
 ```ini
-# ~/.config/kero/config
+# ~/.config/kova/config
 font-size = 14
 theme = light:GitHub Light Default,dark:Catppuccin Mocha
 cursor-style = bar
@@ -32,9 +32,9 @@ keybind = cmd+shift+d=pane.split.down
 ファイルには変更したものだけを書けば十分です。それ以外はデフォルトのままです。
 
 ```sh
-kero config edit              # $VISUAL か $EDITOR で開く
-kero config show              # すべてのキーと現在の値
-kero config check             # 不明なキー、不正な値、agents.toml の問題を報告
+kova config edit              # $VISUAL か $EDITOR で開く
+kova config show              # すべてのキーと現在の値
+kova config check             # 不明なキー、不正な値、agents.toml の問題を報告
 ```
 
 ## 一般
@@ -47,12 +47,12 @@ kero config check             # 不明なキー、不正な値、agents.toml の
 | `sidebar-session-count` | `true`    | サイドバーのプロジェクト名の横に、含まれるセッションの数を表示 |
 | `focus-follows-mouse`   | `false`    | ポインタが入ったペインにフォーカスを移す                      |
 | `confirm-close`         | `true`     | プログラムが実行中のペインを閉じる前に確認する                |
-| `quit-ends-sessions`     | `false`    | 終了時にこのマシンのセッションをすべて終え、kerod を停止する  |
-| `restore-sessions`      | `true`     | 再起動のあとなど kerod が再起動したら、セッションを再び開始する |
+| `quit-ends-sessions`     | `false`    | 終了時にこのマシンのセッションをすべて終え、kovad を停止する  |
+| `restore-sessions`      | `true`     | 再起動のあとなど kovad が再起動したら、セッションを再び開始する |
 | `resume-agents`         | `true`     | セッションの再開時に、各ペインで動いていたエージェントの会話を再開する |
 | `session-history`       | `false`    | 終了したエージェントの会話をサイドバーに一覧し、再開やアーカイブができるようにする（[詳細](./sessions.md#ended-sessions)） |
-| `macos-show-app-icon`   | `dock-and-menubar` | macOS で Kero のアイコンを表示する場所: `dock-and-menubar`、`dock`、`menubar`。メニューバーに表示している間は、ウインドウを閉じても Kero はそこで動き続ける。Windows と Linux では常に通知領域に表示し、ウインドウを閉じても同じく動き続ける |
-| `keep-computer-awake`   | `off`              | このコンピュータをスリープさせない: `off`、`on`(Kero の実行中ずっと)、`agents`(このマシンでエージェントが作業している間)。コマンドパレットや、メニューバーまたは通知領域の Kero アイコンのメニューからも選べる。電源アダプタ接続中は、蓋を閉じても Mac はスリープしない。バッテリー駆動中は、蓋を閉じるとスリープする |
+| `macos-show-app-icon`   | `dock-and-menubar` | macOS で Kova のアイコンを表示する場所: `dock-and-menubar`、`dock`、`menubar`。メニューバーに表示している間は、ウインドウを閉じても Kova はそこで動き続ける。Windows と Linux では常に通知領域に表示し、ウインドウを閉じても同じく動き続ける |
+| `keep-computer-awake`   | `off`              | このコンピュータをスリープさせない: `off`、`on`(Kova の実行中ずっと)、`agents`(このマシンでエージェントが作業している間)。コマンドパレットや、メニューバーまたは通知領域の Kova アイコンのメニューからも選べる。電源アダプタ接続中は、蓋を閉じても Mac はスリープしない。バッテリー駆動中は、蓋を閉じるとスリープする |
 | `keep-display-on`       | `false`            | `keep-computer-awake` がこのコンピュータをスリープさせない間、ディスプレイもオンのままにする。画面を見るエージェントのため。macOS と Windows |
 
 ## 外観
@@ -67,8 +67,8 @@ kero config check             # 不明なキー、不正な値、agents.toml の
 
 | キー                  | デフォルト | 説明                                                                     |
 | --------------------- | ---------- | ------------------------------------------------------------------------ |
-| `theme`               | `paper`    | ウインドウ、ペイン、ターミナルのテーマ: Kero のテーマ（`petal`、`mist`、`meadow`、`dusk`、`tide`、`apricot`、`aurora`、`dune`、`paper`、`plain`）、任意の Ghostty テーマ、または `light:paper,dark:dusk` のように外観ごとに |
-| `font-family`         |            | 空欄なら Kero に付属の JetBrains Mono Nerd Font、`monospace` ならシステムのもの、またはインストール済みの任意のファミリー |
+| `theme`               | `paper`    | ウインドウ、ペイン、ターミナルのテーマ: Kova のテーマ（`petal`、`mist`、`meadow`、`dusk`、`tide`、`apricot`、`aurora`、`dune`、`paper`、`plain`）、任意の Ghostty テーマ、または `light:paper,dark:dusk` のように外観ごとに |
+| `font-family`         |            | 空欄なら Kova に付属の JetBrains Mono Nerd Font、`monospace` ならシステムのもの、またはインストール済みの任意のファミリー |
 | `font-size`           | `13`       | ポイント単位                                                             |
 | `font-weight`         | `400`      | `100` から `900`                                                         |
 | `line-height`         | `1.22`     | フォントの行の高さに対する倍率                                           |
@@ -102,7 +102,7 @@ kero config check             # 不明なキー、不正な値、agents.toml の
 | `scrollback-limit` | `4`        | 各ペインが保持する出力（メガバイト単位）。`0` で保持しない     |
 | `image-storage-limit` | `64`   | 各ペインでプログラムが表示する画像が占める最大量（メガバイト単位）。`0` で無制限 |
 
-zsh は Kero の `.zshenv` から始まり、これが `ZDOTDIR` をあなたのものへ戻す（または解除する）とともに、zsh と同じように起動ファイルを実行します。さらに各プロンプトの開始位置と終了位置を記すので、ターミナルはリサイズのとき、zsh が描き直す前にプロンプトを消せます。これがないと、Powerlevel10k のようにターミナル幅いっぱいのプロンプトが、幅ごとにコピーを残します。
+zsh は Kova の `.zshenv` から始まり、これが `ZDOTDIR` をあなたのものへ戻す（または解除する）とともに、zsh と同じように起動ファイルを実行します。さらに各プロンプトの開始位置と終了位置を記すので、ターミナルはリサイズのとき、zsh が描き直す前にプロンプトを消せます。これがないと、Powerlevel10k のようにターミナル幅いっぱいのプロンプトが、幅ごとにコピーを残します。
 
 ## 通知
 
@@ -119,18 +119,18 @@ zsh は Kero の `.zshenv` から始まり、これが `ZDOTDIR` をあなたの
 
 | キー             | デフォルト | 説明                                                |
 | ---------------- | ---------- | --------------------------------------------------- |
-| `remote-control` | `true`     | `kero do`、`kero focus`、`kero browser` によるアプリの操作を許可する |
+| `remote-control` | `true`     | `kova do`、`kova focus`、`kova browser` によるアプリの操作を許可する |
 
 ## ホスト
 
-アプリにセッションを表示し、`kero -H` で接続する、ほかのマシン。[リモートホスト](./remote.md)を参照してください。
+アプリにセッションを表示し、`kova -H` で接続する、ほかのマシン。[リモートホスト](./remote.md)を参照してください。
 
 | キー           | デフォルト | 説明 |
 | -------------- | ---------- | ---- |
-| `host`         |            | `name=address` 形式のホスト: SSH なら `me@devbox` や `ssh://…`、WSL なら `wsl://distro`、kerod の tailnet リスナーなら `http(s)://…`。後ろに ` remote-control` を付けるとそのプログラムにアプリの操作を許可し、` color=teal`（red、orange、amber、green、teal、blue、purple、pink）を付けるとそのセッションに色を付けられる。ホストごとに繰り返して指定する |
-| `listen`       |            | ほかのマシンの Kero からこのマシンへの接続を許可する: Tailscale アドレスで待ち受けるなら `tailnet://:7373`、Tailscale Serve なら `tailnet-serve://`。それぞれ繰り返して指定する |
+| `host`         |            | `name=address` 形式のホスト: SSH なら `me@devbox` や `ssh://…`、WSL なら `wsl://distro`、kovad の tailnet リスナーなら `http(s)://…`。後ろに ` remote-control` を付けるとそのプログラムにアプリの操作を許可し、` color=teal`（red、orange、amber、green、teal、blue、purple、pink）を付けるとそのセッションに色を付けられる。ホストごとに繰り返して指定する |
+| `listen`       |            | ほかのマシンの Kova からこのマシンへの接続を許可する: Tailscale アドレスで待ち受けるなら `tailnet://:7373`、Tailscale Serve なら `tailnet-serve://`。それぞれ繰り返して指定する |
 | `listen-allow` |            | マシンの所有者以外に接続を許可する相手: tailnet のログイン、`tag:name`、または tailnet 上の誰でもなら `*`。それぞれ繰り返して指定する |
-| `remote-updates` | `false`  | ほかのマシンの Kero が、ここの Kero アプリをそのバージョンにアップデートすることを許可する（アプリは再起動する） |
+| `remote-updates` | `false`  | ほかのマシンの Kova が、ここの Kova アプリをそのバージョンにアップデートすることを許可する（アプリは再起動する） |
 
 ## Git
 
@@ -140,7 +140,7 @@ zsh は Kero の `.zshenv` から始まり、これが `ZDOTDIR` をあなたの
 | `diff-layout` | `auto`     | 変更タブの差分: `unified`、`split`（左右に並べる）、または広くなると左右に並べる `auto`            |
 | `wrap-lines`  | `false`    | 差分とファイルタブで開いたファイルの長い行を、横にスクロールせずに折り返す                           |
 | `worktree-base` | `default` | [セッション専用のワークツリー](./changes.md#sessions-in-their-own-worktree)の起点: リポジトリのデフォルトブランチ `default`、または今いるセッションのブランチ `current` |
-| `worktree-dir` |           | セッション専用のワークツリーを置く場所。それぞれリポジトリ名の下に置かれます。空ならリポジトリ内の `.kero/worktrees` |
+| `worktree-dir` |           | セッション専用のワークツリーを置く場所。それぞれリポジトリ名の下に置かれます。空ならリポジトリ内の `.kova/worktrees` |
 
 <a id="browser"></a>
 
@@ -151,7 +151,7 @@ zsh は Kero の `.zshenv` から始まり、これが `ZDOTDIR` をあなたの
 | `browser-block-ads`   | `true`                     | ブラウザペインで[広告とトラッカーをブロック](./panes.md#blocking-ads)する           |
 | `browser-filter-list` | `easylist`、`easyprivacy`  | ブロックに使うフィルタリスト。リストごとに繰り返す。空欄ならなし                    |
 
-`browser-filter-list` には、Kero が提供するリストの名前か、Adblock Plus 構文の任意のリストの `https://` か `http://` URL を指定します:
+`browser-filter-list` には、Kova が提供するリストの名前か、Adblock Plus 構文の任意のリストの `https://` か `http://` URL を指定します:
 
 | 名前               | リスト                                                              |
 | ------------------ | ------------------------------------------------------------------- |
@@ -182,4 +182,4 @@ keybind = cmd+k=palette.open
 keybind = cmd+b=unbind
 ```
 
-すべてのアクション ID は `kero actions` で確認できます。デフォルトは[キーボードショートカット](./shortcuts.md)を参照してください。
+すべてのアクション ID は `kova actions` で確認できます。デフォルトは[キーボードショートカット](./shortcuts.md)を参照してください。

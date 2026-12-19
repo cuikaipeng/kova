@@ -8,11 +8,11 @@ import (
 // A split goes one way: --right, --down, --left and --up each say where
 // the new pane goes, and several of them were silently taken as the last
 // one (--right --down split down, --down --up split up). A command that
-// takes contradictory flags refuses them — kero wait and kero diff do —
+// takes contradictory flags refuses them — kova wait and kova diff do —
 // and a split does now too.
 func TestSplitTakesOneDirection(t *testing.T) {
 	sock, got := fakeDaemon(t)
-	t.Setenv("KERO_SOCKET", sock)
+	t.Setenv("KOVA_SOCKET", sock)
 	for _, a := range [][]string{
 		{"split", "s1", "--right", "--down", "--", "true"},
 		{"split", "s1", "--down", "--up", "--", "true"},
@@ -21,12 +21,12 @@ func TestSplitTakesOneDirection(t *testing.T) {
 	} {
 		err := run(a, "")
 		if !errors.Is(err, errUsage) {
-			t.Errorf("kero %v: %v, want a usage error", a[1:], err)
+			t.Errorf("kova %v: %v, want a usage error", a[1:], err)
 		}
 		// It did not go on to split the pane either.
 		for _, m := range got() {
 			if m == "split" {
-				t.Errorf("kero %v: it called split anyway", a[1:])
+				t.Errorf("kova %v: it called split anyway", a[1:])
 			}
 		}
 	}
@@ -38,10 +38,10 @@ func TestSplitTakesOneDirection(t *testing.T) {
 		{"split", "s1", "--", "true"},
 	} {
 		if err := run(a, ""); err != nil {
-			t.Errorf("kero %v: %v, want it taken", a[1:], err)
+			t.Errorf("kova %v: %v, want it taken", a[1:], err)
 		}
 		if calls := got(); len(calls) == 0 || calls[len(calls)-1] != "split" {
-			t.Errorf("kero %v: called %v, want split last", a[1:], calls)
+			t.Errorf("kova %v: called %v, want split last", a[1:], calls)
 		}
 	}
 }

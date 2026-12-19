@@ -7,7 +7,7 @@ import (
 )
 
 // A file that is there and cannot be read is not a missing one: the hook
-// may be in it, and `kero skill status` said the agent had none. A
+// may be in it, and `kova skill status` said the agent had none. A
 // directory named as the file is there and cannot be read on every
 // platform, root or not.
 func TestStatesSayAFileTheyCannotRead(t *testing.T) {
@@ -38,13 +38,13 @@ func TestStatesSayAFileTheyCannotRead(t *testing.T) {
 }
 
 // A row of the Settings window says an agent's skill cannot be read, not
-// that it is of an older Kero.
+// that it is of an older Kova.
 func TestSkillStatesSayAFileTheyCannotRead(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
-	t.Setenv("KERO_HOME", filepath.Join(home, "kero"))
+	t.Setenv("KOVA_HOME", filepath.Join(home, "kova"))
 	t.Setenv("CLAUDE_CONFIG_DIR", filepath.Join(home, ".claude"))
-	dir := filepath.Join(home, ".claude", "skills", "kero")
+	dir := filepath.Join(home, ".claude", "skills", "kova")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -69,7 +69,7 @@ func TestSkillStatesSayAFileTheyCannotRead(t *testing.T) {
 // A settings file that parses as an object can still hold a hooks
 // member that cannot be read — a string for the object, a string for
 // the groups, a string for a group's handlers. That is not "missing":
-// kero's hook may be in what cannot be read, and these are the looks
+// kova's hook may be in what cannot be read, and these are the looks
 // the edit refuses the same file for.
 func TestStatesSayAHooksMemberTheyCannotRead(t *testing.T) {
 	cases := []struct{ name, file string }{
@@ -91,7 +91,7 @@ func TestStatesSayAHooksMemberTheyCannotRead(t *testing.T) {
 }
 
 // What the looks above must not call unreadable: a file that names no
-// hooks at all, and a group that holds none, are simply without kero's
+// hooks at all, and a group that holds none, are simply without kova's
 // hook — missing.
 func TestStatesSayMissingWhenNoHooksAreNamed(t *testing.T) {
 	cases := []struct{ name, file string }{
@@ -106,7 +106,7 @@ func TestStatesSayMissingWhenNoHooksAreNamed(t *testing.T) {
 				t.Fatal(err)
 			}
 			if st := h.state(); st != "missing" {
-				t.Errorf("no hook of kero's: state %s, want missing", st)
+				t.Errorf("no hook of kova's: state %s, want missing", st)
 			}
 		})
 	}

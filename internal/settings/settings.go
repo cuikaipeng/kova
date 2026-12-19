@@ -616,7 +616,7 @@ func (s *Settings) normalize() {
 // keroTheme is a theme as kero had it before theme took kero's themes by
 // name: "kero" was the one background chose, bg, and "" none.
 func keroTheme(theme, bg string) string {
-	if theme == "" || theme == "kero" {
+	if theme == "" || theme == "kero" || theme == "kova" {
 		return bg
 	}
 	return theme

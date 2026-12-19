@@ -48,7 +48,7 @@ func cliInstalled() string {
 	if !onUserPath(cliBin()) {
 		return ""
 	}
-	cmd := filepath.Join(cliBin(), "kero.exe")
+	cmd := filepath.Join(cliBin(), "kova.exe")
 	if t := clilink.Target(cliBin()); t != "" {
 		return proto.ShortDir(cmd) + " → " + proto.ShortDir(t)
 	}

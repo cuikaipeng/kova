@@ -34,8 +34,8 @@ func TestParseAddr(t *testing.T) {
 		{"wsl://Ubuntu-24.04", "wsl://Ubuntu-24.04", "wsl", "", "Ubuntu-24.04", ""},
 		{"http://build:7373", "http://build:7373", "http", "", "build", "7373"},
 		{"https://build.tail1234.ts.net", "https://build.tail1234.ts.net", "https", "", "build.tail1234.ts.net", ""},
-		{"devbox?kero=/opt/kero/kero", "devbox?kero=%2Fopt%2Fkero%2Fkero", "ssh", "", "devbox", ""},
-		{"devbox?kero=C:/kero/kero.exe", "devbox?kero=C%3A%2Fkero%2Fkero.exe", "ssh", "", "devbox", ""},
+		{"devbox?kova=/opt/kova/kova", "devbox?kova=%2Fopt%2Fkova%2Fkova", "ssh", "", "devbox", ""},
+		{"devbox?kova=C:/kova/kova.exe", "devbox?kova=C%3A%2Fkova%2Fkova.exe", "ssh", "", "devbox", ""},
 	} {
 		a, err := ParseAddr(c.in)
 		if err != nil {
@@ -121,22 +121,22 @@ func TestWindowsShell(t *testing.T) {
 	}
 }
 
-// fakeSSH is ssh to a host whose shell is $KERO_TEST_SHELL: cmd or
+// fakeSSH is ssh to a host whose shell is $KOVA_TEST_SHELL: cmd or
 // powershell, which run no sh, or sh. It logs the commands it runs, and
 // finds no kero.
 func fakeSSH() {
 	cmd := os.Args[len(os.Args)-1]
-	if f, err := os.OpenFile(os.Getenv("KERO_TEST_SSH_LOG"), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600); err == nil {
+	if f, err := os.OpenFile(os.Getenv("KOVA_TEST_SSH_LOG"), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600); err == nil {
 		fmt.Fprintf(f, "%q\n", cmd)
 		f.Close()
 	}
-	shell := os.Getenv("KERO_TEST_SHELL")
+	shell := os.Getenv("KOVA_TEST_SHELL")
 	sh := strings.HasPrefix(cmd, "sh -c ")
 	switch {
 	case shell == "sh" && cmd == "sh -c 'exit 0'":
 		os.Exit(0)
 	case shell == "sh" && sh:
-		fmt.Fprintln(os.Stderr, "kero is not installed on devbox")
+		fmt.Fprintln(os.Stderr, "kova is not installed on devbox")
 		os.Exit(127)
 	case shell == "cmd" && sh:
 		fmt.Fprint(os.Stderr, "'sh' is not recognized as an internal or external command,\r\noperable program or batch file.\r\n")
@@ -145,7 +145,7 @@ func fakeSSH() {
 		fmt.Fprint(os.Stderr, "\x1b[31;1msh: \x1b[31;1mThe term 'sh' is not recognized as a name of a cmdlet.\x1b[0m\r\n")
 		os.Exit(1)
 	case shell == "cmd" && strings.HasPrefix(cmd, "if exist "), shell == "powershell" && strings.HasPrefix(cmd, "$k = @("):
-		fmt.Fprint(os.Stderr, "kero is not installed on DEVBOX\r\n")
+		fmt.Fprint(os.Stderr, "kova is not installed on DEVBOX\r\n")
 		os.Exit(127)
 	}
 	fmt.Fprintln(os.Stderr, "unexpected command")
@@ -153,7 +153,7 @@ func fakeSSH() {
 }
 
 func TestMain(m *testing.M) {
-	if os.Getenv("KERO_TEST_SHELL") != "" {
+	if os.Getenv("KOVA_TEST_SHELL") != "" {
 		fakeSSH()
 	}
 	os.Exit(m.Run())
@@ -167,11 +167,11 @@ func TestDialWindows(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("KERO_SSH", exe)
+	t.Setenv("KOVA_SSH", exe)
 	for i, shell := range []string{"cmd", "powershell", "sh"} {
 		log := filepath.Join(t.TempDir(), "ssh.log")
-		t.Setenv("KERO_TEST_SHELL", shell)
-		t.Setenv("KERO_TEST_SSH_LOG", log)
+		t.Setenv("KOVA_TEST_SHELL", shell)
+		t.Setenv("KOVA_TEST_SSH_LOG", log)
 		a := Addr{Scheme: "ssh", Host: fmt.Sprintf("devbox%d", i)}
 		// The remembered shell is the process's own: a second run of the
 		// tests in one process (go test -count=2) would find it and start
@@ -410,17 +410,17 @@ func TestMuxOtherVersion(t *testing.T) {
 		sv.Write(append(b, '\n'))
 	}()
 	_, err := handshake(context.Background(), cl, Addr{Scheme: "ssh", Host: "x"}, Options{})
-	if err == nil || !strings.Contains(err.Error(), "Kero 9.0") {
+	if err == nil || !strings.Contains(err.Error(), "Kova 9.0") {
 		t.Errorf("a host of another mux version: %v", err)
 	}
 	cl, sv = pipes()
 	go func() {
-		// Not Kero at all: a shell that says nothing of it.
+		// Not Kova at all: a shell that says nothing of it.
 		bufio.NewReader(sv).ReadBytes('\n')
 		io.WriteString(sv, strings.Repeat("hello\n", 200))
 	}()
-	if _, err := handshake(context.Background(), cl, Addr{Scheme: "ssh", Host: "x"}, Options{}); err == nil || !strings.Contains(err.Error(), "not Kero") {
-		t.Errorf("not Kero: %v", err)
+	if _, err := handshake(context.Background(), cl, Addr{Scheme: "ssh", Host: "x"}, Options{}); err == nil || !strings.Contains(err.Error(), "not Kova") {
+		t.Errorf("not Kova: %v", err)
 	}
 }
 
@@ -475,7 +475,7 @@ func TestBridgeScript(t *testing.T) {
 	if err != nil {
 		t.Skip(err)
 	}
-	for _, loc := range []string{"", ".local/bin/kero", "Library/Application Support/kero/bin/kero"} {
+	for _, loc := range []string{"", ".local/bin/kova", "Library/Application Support/kova/bin/kova"} {
 		home := t.TempDir()
 		if loc != "" {
 			os.MkdirAll(filepath.Dir(filepath.Join(home, loc)), 0o755)
@@ -504,10 +504,10 @@ func TestFindShell(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("KERO_SSH", exe)
-	t.Setenv("KERO_TEST_SSH_LOG", filepath.Join(t.TempDir(), "ssh.log"))
+	t.Setenv("KOVA_SSH", exe)
+	t.Setenv("KOVA_TEST_SSH_LOG", filepath.Join(t.TempDir(), "ssh.log"))
 	for i, shell := range []string{"cmd", "powershell", "sh"} {
-		t.Setenv("KERO_TEST_SHELL", shell)
+		t.Setenv("KOVA_TEST_SHELL", shell)
 		a := Addr{Scheme: "ssh", Host: fmt.Sprintf("probe%d", i)}
 		if err := FindShell(a, true); err != nil {
 			t.Errorf("%s: %v", shell, err)

@@ -68,7 +68,8 @@ jobs:
         if: matrix.name == 'Windows'
         run: sudo apt-get update && sudo apt-get install -y nsis
       # Signs with the Developer ID of mygo.json and notarizes with its
-      # NOTARY profile, both from a keychain of the job's own.
+      # NOTARY profile when MACOS_CERTIFICATE is configured; otherwise falls
+      # back to ad-hoc signing.
       - name: Import the certificate and the notary credentials
         if: runner.os == 'macOS'
         env:
@@ -78,6 +79,10 @@ jobs:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
         run: |
+          if [ -z "$MACOS_CERTIFICATE" ]; then
+            echo "MACOS_CERTIFICATE is not set; building ad-hoc signed macOS app."
+            exit 0
+          fi
           keychain="$RUNNER_TEMP/signing.keychain-db"
           password="$(openssl rand -base64 24)"
           security create-keychain -p "$password" "$keychain"
@@ -111,8 +116,8 @@ jobs:
           go-version-file: go.mod
       - run: go test ./internal/...
 
-  # The server build of Kero, for machines whose sessions the app shows
-  # (Settings › Hosts): kerod and the kero CLI without the app, with
+  # The server build of Kova, for machines whose sessions the app shows
+  # (Settings › Hosts): kovad and the kova CLI without the app, with
   # libghostty-vt, for Linux, macOS and Windows, which the install scripts
   # install and the server build updates itself from (internal/update).
   # Each archive is checked on its own platform.
@@ -169,7 +174,7 @@ jobs:
           for p in linux-amd64 linux-arm64 darwin-amd64 darwin-arm64 windows-amd64 windows-arm64; do
             ext=tar.gz
             case "$p" in windows-*) ext=zip ;; esac
-            a="kero-server-$version-$p.$ext"
+            a="kova-server-$version-$p.$ext"
             want="$want $a $a.sig $a.sha256"
           done
           for w in $want; do

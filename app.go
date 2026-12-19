@@ -24,7 +24,9 @@ import (
 	"kero/internal/actions"
 	"kero/internal/client"
 	"kero/internal/proto"
+	"kero/internal/secret"
 	"kero/internal/settings"
+	"kero/internal/sshprofile"
 
 	"kero/locales"
 )
@@ -180,6 +182,14 @@ type App struct {
 	picker folderPicker // the folders of a host, to open a project in
 	side   sideState    // the side panel, beside a session's panes
 	quick  quickTerm    // the terminal the global shortcut drops down
+
+	// Built-in SSH client profiles and UI state.
+	sshProfiles []sshprofile.Profile
+	sshLoaded   bool
+	sshPath     string            // optional override in tests
+	sshSecrets  secret.Store      // optional override in tests
+	sshQuick    sshQuickState     // Quick Connect modal
+	sshPrompted map[string]string // paneID -> last prompted known_hosts keyLine
 }
 
 // confirmation is a question the app asks before something it cannot undo.
@@ -207,6 +217,7 @@ func newApp() *App {
 	a.applied = a.set.Clone()
 	a.selected = a.prefs.Selected
 	a.hosts = []*host{{conn: connConnecting}}
+	a.reloadSSHProfiles()
 	return a
 }
 
@@ -381,6 +392,9 @@ func (a *App) setState(h *host, st proto.State) {
 	}
 	a.notify(first)
 	a.updateTitle()
+	if !h.remote() {
+		a.checkSSHHostKeyPrompts()
+	}
 }
 
 // showNotification shows a notification about a session, which a click
@@ -439,7 +453,7 @@ func (a *App) notify(first bool) {
 		case s.Status == proto.Idle && prev == proto.Working && s.Unread && a.set.NotifyDone && (s.Agent != "" || s.Message != ""):
 			title, body = locales.NotifyDoneTitle(a.hostedName(s)), s.Message
 			if body == "" {
-				body = locales.NotifyDoneBody(s.Agent, a.hostOf(s.ID).shortDir(s.WorkDir()))
+				body = locales.NotifyDoneBody(s.Agent, a.paneShortDir(s.ID, &s.Pane))
 			}
 		default:
 			continue
@@ -469,7 +483,7 @@ func (a *App) updateTitle() {
 	if a.win == nil {
 		return
 	}
-	title := "Kero"
+	title := "Kova"
 	if s := a.session(a.selected); s != nil {
 		title = a.hostedName(s)
 	}

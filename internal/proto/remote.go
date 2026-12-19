@@ -108,6 +108,7 @@ type (
 	// FSListParams list a directory of the host: Dir, absolute, or ~ and
 	// ~/… for the home, "" for the home.
 	FSListParams struct {
+		Pane   string `json:"pane,omitempty"`
 		Dir    string `json:"dir"`
 		Hidden bool   `json:"hidden,omitempty"` // dotfiles too
 		// Ignored marks the entries git ignores (FSEntry.Ignored).
@@ -126,11 +127,14 @@ type (
 		Repo bool `json:"repo,omitempty"`
 		// Ignored tells an entry git ignores, as FSListParams.Ignored
 		// asks.
-		Ignored bool `json:"ignored,omitempty"`
+		Ignored bool  `json:"ignored,omitempty"`
+		Size    int64 `json:"size,omitempty"`
+		ModTime int64 `json:"modTime,omitempty"`
 	}
 	// FSStatParams ask about a path printed in a pane: relative to Base,
 	// the pane's directory, unless absolute; ~ and ~/… are the home's.
 	FSStatParams struct {
+		Pane string `json:"pane,omitempty"`
 		Path string `json:"path"`
 		Base string `json:"base,omitempty"`
 	}
@@ -142,6 +146,7 @@ type (
 	}
 	// FSReadParams read a file of the host, of at most Max bytes.
 	FSReadParams struct {
+		Pane string `json:"pane,omitempty"`
 		Path string `json:"path"`
 		Max  int64  `json:"max,omitempty"`
 	}
@@ -153,6 +158,7 @@ type (
 	// read, or whatever it is with Force: the result is the hash of what
 	// was written.
 	FSWriteParams struct {
+		Pane  string `json:"pane,omitempty"`
 		Path  string `json:"path"`
 		Hash  string `json:"hash"`
 		Text  string `json:"text"`
@@ -161,18 +167,21 @@ type (
 	// FSCreateParams make a file of the host, empty, or a folder (Dir),
 	// with the folders it is in; none that is there already.
 	FSCreateParams struct {
+		Pane string `json:"pane,omitempty"`
 		Path string `json:"path"`
 		Dir  bool   `json:"dir,omitempty"`
 	}
 	// FSRenameParams move a file or folder of the host to To, which must
 	// be free.
 	FSRenameParams struct {
+		Pane string `json:"pane,omitempty"`
 		From string `json:"from"`
 		To   string `json:"to"`
 	}
 	// FSDeleteParams delete a file or folder of the host, and what is in
 	// it, for good: the app moves its own machine's to the trash instead.
 	FSDeleteParams struct {
+		Pane string `json:"pane,omitempty"`
 		Path string `json:"path"`
 	}
 	// PasteFileParams put a file the user pasted or dropped into a pane on

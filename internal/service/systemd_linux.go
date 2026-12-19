@@ -22,15 +22,15 @@ func file() string {
 // unit is the unit that runs exe's kerod. It starts kerod again whenever
 // it ends, as after the restart an update asks for (host.restart).
 func unit(exe string) string {
-	return fmt.Sprintf(`# Kero's daemon, which runs the sessions: written by kero daemon install-service.
+	return fmt.Sprintf(`# Kova's daemon, which runs the sessions: written by kova daemon install-service.
 [Unit]
-Description=Kero sessions (kerod)
-Documentation=https://github.com/egoist/kero/blob/main/docs/remote.md
+Description=Kova sessions (kovad)
+Documentation=https://github.com/cuikaipeng/kero/blob/main/docs/remote.md
 
 [Service]
 Type=simple
 ExecStart=%s daemon serve
-Environment=KERO_SERVICE=1
+Environment=KOVA_SERVICE=1
 Restart=always
 RestartSec=2
 # kerod saves its sessions as it stops, to start them again
@@ -69,7 +69,7 @@ func Install(exe string, stop func() error) error {
 		return ErrUnsupported
 	}
 	if _, err := systemctl("show-environment"); err != nil {
-		return fmt.Errorf("no systemd user session to run kerod in: %w", err)
+		return fmt.Errorf("no systemd user session to run kovad in: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(file()), 0o755); err != nil {
 		return err

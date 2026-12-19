@@ -372,6 +372,9 @@ func (p *ptyProc) Foreground() int {
 	return foreground(p.pid)
 }
 
+func (p *ptyProc) Exited() <-chan struct{} { return p.exited }
+func (p *ptyProc) ExitCode() int           { return p.code }
+
 // coord packs a COORD, which ConPTY takes by value.
 func coord(cols, rows int) uintptr {
 	return uintptr(uint16(max(1, min(cols, 0x7FFF)))) | uintptr(uint16(max(1, min(rows, 0x7FFF))))<<16

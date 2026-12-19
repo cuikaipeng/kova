@@ -31,12 +31,12 @@ func TestConcurrentRestartsKeepTheRunningPane(t *testing.T) {
 		live := false
 		if proc != nil {
 			select {
-			case <-proc.exited:
+			case <-proc.Exited():
 			default:
 				live = true
 			}
 			proc.Kill()
-			<-proc.exited
+			<-proc.Exited()
 		}
 		first, second := <-results, <-results
 		if (first == nil) == (second == nil) {

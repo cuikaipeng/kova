@@ -26,18 +26,18 @@ import (
 
 // ErrVersion is returned when the daemon running speaks another protocol,
 // as after kero was updated: it has to be restarted.
-var ErrVersion = errors.New("kerod is of another version")
+var ErrVersion = errors.New("kovad is of another version")
 
-// ErrNotRunning is returned when a dial found no kerod to talk to: its
-// socket is not there, or nothing listens on it. A kerod that answered
+// ErrNotRunning is returned when a dial found no kovad to talk to: its
+// socket is not there, or nothing listens on it. A kovad that answered
 // the dial but cannot be asked — the handshake failed — is a failure to
 // say, and answers differently.
-var ErrNotRunning = errors.New("kerod is not running")
+var ErrNotRunning = errors.New("kovad is not running")
 
 // ErrNotAsked is returned when a socket is there but could not be asked:
-// another user's kerod, or one whose folder the user may not look into.
-// It is not ErrNotRunning: kerod is there.
-var ErrNotAsked = errors.New("kerod cannot be asked")
+// another user's kovad, or one whose folder the user may not look into.
+// It is not ErrNotRunning: kovad is there.
+var ErrNotAsked = errors.New("kovad cannot be asked")
 
 // Dialer opens connections to a kerod: this machine's, through its socket
 // (Local), or a host's, as streams of a remote connection (remote.Conn).
@@ -61,7 +61,7 @@ func dial(noStart bool) (net.Conn, error) {
 		if errors.Is(err, os.ErrNotExist) || dialRefused(err) {
 			return nil, fmt.Errorf("%w: %w", ErrNotRunning, err)
 		}
-		return nil, fmt.Errorf("connecting to kerod: %w", err)
+		return nil, fmt.Errorf("connecting to kovad: %w", err)
 	}
 	if err := StartDaemon(); err != nil {
 		return nil, err
@@ -73,7 +73,7 @@ func dial(noStart bool) (net.Conn, error) {
 			return conn, nil
 		}
 		if time.Now().After(deadline) {
-			return nil, fmt.Errorf("kerod did not start: %w (see %s)", err, filepath.Join(proto.Dir(), "kerod.log"))
+			return nil, fmt.Errorf("kovad did not start: %w (see %s)", err, filepath.Join(proto.Dir(), "kovad.log"))
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
@@ -98,7 +98,7 @@ func StartDaemon() error {
 		// the app's own still starts, which the daemon lock keeps apart
 		// from the service's, should one be running after all. Why the
 		// check failed is said, in the log.
-		log.Printf("checking kerod's service: %v", err)
+		log.Printf("checking kovad's service: %v", err)
 	}
 	if installed {
 		err := service.Start()
@@ -106,7 +106,7 @@ func StartDaemon() error {
 			return nil
 		}
 		if runtime.GOOS != "windows" {
-			return fmt.Errorf("kerod's service did not start: %w", err)
+			return fmt.Errorf("kovad's service did not start: %w", err)
 		}
 	}
 	exe := Exe
@@ -125,12 +125,12 @@ func StartDaemon() error {
 	if err := os.MkdirAll(proto.Dir(), 0o700); err != nil {
 		return err
 	}
-	logf, err := os.OpenFile(filepath.Join(proto.Dir(), "kerod.log"), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
+	logf, err := os.OpenFile(filepath.Join(proto.Dir(), "kovad.log"), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
 	if err != nil {
 		return err
 	}
 	defer logf.Close()
-	cmd := exec.Command(exe, "__kerod")
+	cmd := exec.Command(exe, "__kovad")
 	cmd.Dir = proto.Home()
 	cmd.Stdout, cmd.Stderr = logf, logf
 	cmd, err = detach.Start(cmd)
@@ -248,7 +248,7 @@ func (c *Client) read(r *bufio.Reader) {
 	defer func() {
 		c.mu.Lock()
 		for id, ch := range c.pending {
-			ch <- response{err: errors.New("kerod went away")}
+			ch <- response{err: errors.New("kovad went away")}
 			delete(c.pending, id)
 		}
 		c.mu.Unlock()
@@ -323,7 +323,7 @@ func (c *Client) Call(method string, params, out any) error {
 		// The connection ended before the answer came: nobody will
 		// answer a call made after it ended, and a wait for an answer
 		// that never comes is a wait for ever.
-		return errors.New("kerod went away")
+		return errors.New("kovad went away")
 	}
 }
 

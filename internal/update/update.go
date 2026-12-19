@@ -29,12 +29,12 @@ import (
 	"time"
 )
 
-// PublicKey checks Kero's releases: mygo.json's updates.publicKey, whose
+// PublicKey checks Kova's releases: mygo.json's updates.publicKey, whose
 // private key signs the app's updates and the server build's archives.
-const PublicKey = "WzJsOGNIuf6mcEqo5ff8jub+NoQQOEk4JXreLPYjgyQ="
+const PublicKey = "Lvjd7RcAgvbLwdPF98vhjbc6F5zy5sowe6kNF/8PJ6M="
 
-// Repo is the GitHub repository of Kero's releases.
-const Repo = "egoist/kero"
+// Repo is the GitHub repository of Kova's releases.
+const Repo = "cuikaipeng/kero"
 
 // maxArchive bounds an archive's download.
 const maxArchive = 256 << 20
@@ -47,7 +47,7 @@ func Asset(version, goos, goarch string) string {
 	if goos == "windows" {
 		ext = ".zip"
 	}
-	return fmt.Sprintf("kero-server-%s-%s-%s%s", version, goos, goarch, ext)
+	return fmt.Sprintf("kova-server-%s-%s-%s%s", version, goos, goarch, ext)
 }
 
 // Platforms are those the server build is made for.
@@ -56,15 +56,15 @@ var Platforms = []string{"linux/amd64", "linux/arm64", "darwin/amd64", "darwin/a
 // exe is the name of kero in an archive for goos.
 func exe(goos string) string {
 	if goos == "windows" {
-		return "kero.exe"
+		return "kova.exe"
 	}
-	return "kero"
+	return "kova"
 }
 
-// releases is where the releases are: $KERO_RELEASES, for tests and
+// releases is where the releases are: $KOVA_RELEASES, for tests and
 // mirrors, else GitHub's.
 func releases() string {
-	if r := os.Getenv("KERO_RELEASES"); r != "" {
+	if r := os.Getenv("KOVA_RELEASES"); r != "" {
 		return strings.TrimSuffix(r, "/")
 	}
 	return "https://github.com/" + Repo + "/releases/download"
@@ -128,16 +128,16 @@ func Latest(ctx context.Context) (string, error) {
 		return "", err
 	}
 	if r.Tag == "" {
-		return "", errors.New("no release of Kero is published")
+		return "", errors.New("no release of Kova is published")
 	}
 	return strings.TrimPrefix(r.Tag, "v"), nil
 }
 
 // Marker is the file of an install of the server build that updates
-// itself: install-server.sh's, in ~/.local/lib/kero, which the archives
+// itself: install-server.sh's, in ~/.local/lib/kova, which the archives
 // carry. A directory without it is never replaced, as one the user put
-// kero in by hand may hold other files.
-const Marker = ".kero-server"
+// kova in by hand may hold other files.
+const Marker = ".kova-server"
 
 // Managed reports whether dir is an install of the server build that
 // updates itself.
@@ -239,11 +239,11 @@ func comparePre(a, b string) int {
 // other version, platform or file signed with the key.
 func message(archive []byte, version, goos, goarch string) []byte {
 	sum := sha256.Sum256(archive)
-	return []byte("kero-server " + version + " " + goos + "/" + goarch + " " + hex.EncodeToString(sum[:]))
+	return []byte("kova-server " + version + " " + goos + "/" + goarch + " " + hex.EncodeToString(sum[:]))
 }
 
 // Verify checks an archive of a version for a platform against its
-// signature: Ed25519, base64, with the key of Kero's releases.
+// signature: Ed25519, base64, with the key of Kova's releases.
 func Verify(archive []byte, version, goos, goarch, sig string) error {
 	key, err := base64.StdEncoding.DecodeString(PublicKey)
 	if err != nil || len(key) != ed25519.PublicKeySize {
@@ -251,7 +251,7 @@ func Verify(archive []byte, version, goos, goarch, sig string) error {
 	}
 	s, err := base64.StdEncoding.DecodeString(strings.TrimSpace(sig))
 	if err != nil || !ed25519.Verify(ed25519.PublicKey(key), message(archive, version, goos, goarch), s) {
-		return errors.New("update: the archive's signature is not Kero's for this version")
+		return errors.New("update: the archive's signature is not Kova's for this version")
 	}
 	return nil
 }
@@ -273,10 +273,10 @@ func Sign(archive []byte, version, goos, goarch, privateKey string) (string, err
 func Install(ctx context.Context, version, dir, current string, downgrade bool) error {
 	platform := runtime.GOOS + "/" + runtime.GOARCH
 	if !slices.Contains(Platforms, platform) {
-		return fmt.Errorf("the server build of Kero is not made for %s", platform)
+		return fmt.Errorf("the server build of Kova is not made for %s", platform)
 	}
 	if !Managed(dir) {
-		return fmt.Errorf("Kero in %s was not installed with Kero's install script: update it as you installed it", dir)
+		return fmt.Errorf("Kova in %s was not installed with Kova's install script: update it as you installed it", dir)
 	}
 	version = strings.TrimPrefix(version, "v")
 	if version == "" {
@@ -287,24 +287,24 @@ func Install(ctx context.Context, version, dir, current string, downgrade bool) 
 		version = v
 	}
 	if !ValidVersion(version) {
-		return fmt.Errorf("%q is not a version of Kero", version)
+		return fmt.Errorf("%q is not a version of Kova", version)
 	}
 	if current != "" && ValidVersion(current) {
 		switch c := Compare(version, current); {
 		case c == 0:
 			return nil
 		case c < 0 && !downgrade:
-			return fmt.Errorf("Kero %s is installed, newer than %s: update the app instead", current, version)
+			return fmt.Errorf("Kova %s is installed, newer than %s: update the app instead", current, version)
 		}
 	}
 	name := Asset(version, runtime.GOOS, runtime.GOARCH)
 	archive, err := get(ctx, URL(version, name), maxArchive)
 	if err != nil {
-		return fmt.Errorf("downloading Kero %s: %w", version, err)
+		return fmt.Errorf("downloading Kova %s: %w", version, err)
 	}
 	sig, err := get(ctx, URL(version, name+".sig"), 4096)
 	if err != nil {
-		return fmt.Errorf("downloading the signature of Kero %s: %w", version, err)
+		return fmt.Errorf("downloading the signature of Kova %s: %w", version, err)
 	}
 	if err := Verify(archive, version, runtime.GOOS, runtime.GOARCH, string(sig)); err != nil {
 		return err
@@ -315,7 +315,7 @@ func Install(ctx context.Context, version, dir, current string, downgrade bool) 
 // Replace puts what the archive holds in place of dir, as a whole, so
 // that no file of the old version stays: into a directory beside it
 // first, then by renames. The archive is the server build's, for this
-// platform: it holds kero and the Marker.
+// platform: it holds kova and the Marker.
 func Replace(archive []byte, dir string) error {
 	dir = filepath.Clean(dir)
 	staging := dir + ".new"
@@ -328,7 +328,7 @@ func Replace(archive []byte, dir string) error {
 	}
 	if st, err := os.Stat(filepath.Join(staging, exe(runtime.GOOS))); err != nil || runtime.GOOS != "windows" && st.Mode()&0o111 == 0 || !Managed(staging) {
 		os.RemoveAll(staging)
-		return errors.New("update: the archive is not the server build of Kero")
+		return errors.New("update: the archive is not the server build of Kova")
 	}
 	if runtime.GOOS == "windows" {
 		return replaceFiles(staging, dir)
@@ -346,8 +346,8 @@ func Replace(archive []byte, dir string) error {
 }
 
 // oldSuffix ends the files a Windows update moved aside, as
-// kero.exe.<stamp>.kero-old: its own, which no file of the user's ends with.
-const oldSuffix = ".kero-old"
+// kova.exe.<stamp>.kova-old: its own, which no file of the user's ends with.
+const oldSuffix = ".kova-old"
 
 // replaceFiles puts staging's files in place of dir's, one by one, as
 // Windows takes it: the files kerod runs, kero.exe and its library, and

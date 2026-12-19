@@ -47,6 +47,7 @@ const recentConversations = 5
 type paletteItem struct {
 	session *proto.Session
 	conv    *hostConversation
+	ssh     bool
 	title   string
 	detail  string
 	keys    string
@@ -180,7 +181,7 @@ func (a *App) paletteItems() []paletteItem {
 			if h.remote() {
 				detail = h.name + " · " + detail
 			}
-			items = append(items, paletteItem{session: s, title: s.DisplayName(a.set.SessionName), detail: detail + " · " + h.shortDir(s.WorkDir()),
+			items = append(items, paletteItem{session: s, title: s.DisplayName(a.set.SessionName), detail: detail + " · " + a.paneShortDir(s.ID, &s.Pane),
 				run: func() { delete(a.prefs.Collapsed, s.Project); a.selectSession(id) }})
 		}
 	}
@@ -223,6 +224,7 @@ func (a *App) paletteItems() []paletteItem {
 	if a.pal.query == "" && len(convs) > recentConversations {
 		convs = convs[:recentConversations]
 	}
+	items = append(items, a.sshPaletteItems()...)
 	items = append(items, convs...)
 	return append(items, cmds...)
 }
@@ -230,6 +232,7 @@ func (a *App) paletteItems() []paletteItem {
 // What a palette's item is, which its group in the list goes by.
 const (
 	paletteSession = iota
+	paletteSSH
 	paletteConversation
 	paletteCommand
 )
@@ -238,6 +241,8 @@ func (it *paletteItem) kind() int {
 	switch {
 	case it.session != nil:
 		return paletteSession
+	case it.ssh:
+		return paletteSSH
 	case it.conv != nil:
 		return paletteConversation
 	}
@@ -368,9 +373,12 @@ func (a *App) paletteView(c *ui.Context, pal *palette) {
 				kind := it.kind()
 				// Conversations head their group even first, as with no
 				// sessions, or they would read as sessions.
-				if (i > 0 || kind == paletteConversation) && kind != lastKind && a.pal.query == "" && !a.pal.only {
+				if (i > 0 || kind == paletteConversation || kind == paletteSSH) && kind != lastKind && a.pal.query == "" && !a.pal.only {
 					title := locales.PaletteCommands()
-					if kind == paletteConversation {
+					switch kind {
+					case paletteSSH:
+						title = locales.PaletteSshServers()
+					case paletteConversation:
 						title = locales.PaletteConversations()
 					}
 					ui.Text(c, title).FontSize(11.5).FontWeight(600).TextColor(pal.textFaint).Padding(10, 10, 4, 10)
@@ -392,6 +400,8 @@ func (a *App) paletteView(c *ui.Context, pal *palette) {
 					switch kind {
 					case paletteSession:
 						statusIcon(c, pal, it.session.Status, it.session.Unread, 14)
+					case paletteSSH:
+						ui.Icon(c, sshIcon).Size(14, 14).TextColor(pal.textMuted)
 					case paletteConversation:
 						ui.Icon(c, programIcon(&proto.Pane{Agent: it.conv.Agent})).Size(14, 14).TextColor(pal.textFaint)
 					default:
@@ -463,7 +473,7 @@ func confirmDialog(c *ui.Context, pal *palette, pending **confirmation) bool {
 
 // shortcuts are the window's keys that no menu item has.
 func (a *App) shortcuts(c *ui.Context) {
-	if a.pal.open || a.picker.open || a.confirm != nil || a.wtAsk != nil {
+	if a.pal.open || a.sshQuick.open || a.picker.open || a.confirm != nil || a.wtAsk != nil {
 		return
 	}
 	keys := []ui.Key{ui.Key1, ui.Key2, ui.Key3, ui.Key4, ui.Key5, ui.Key6, ui.Key7, ui.Key8, ui.Key9}
