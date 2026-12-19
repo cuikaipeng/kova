@@ -9,7 +9,7 @@ Install Kova, open a project, and run your first agent in a session that keeps g
 
 ## Install
 
-Download the latest Kova from the [releases page](https://github.com/cuikaipeng/kero/releases). On macOS, drag **Kova.app** into your Applications folder; on Windows, run the **Kova Setup** installer, which needs no administrator rights.
+Download the latest Kova from the [releases page](https://github.com/cuikaipeng/kova/releases). On macOS, drag **Kova.app** into your Applications folder; on Windows, run the **Kova Setup** installer, which needs no administrator rights.
 
 On Windows, sessions run in PowerShell 7 when it is installed, else Windows PowerShell; choose another shell, such as `cmd` or Git Bash's `bash`, in **Settings › Shell**. Kova needs Windows 10 1809 or later, for its pseudo consoles.
 

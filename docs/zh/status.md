@@ -51,7 +51,7 @@ visible_working = true
 any = [{ contains = ["hopping…"] }, { regex = ['[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏] Working'] }]
 ```
 
-在与屏幕匹配的规则中，优先级（`priority`）最高的胜出；都不匹配时，智能体为空闲。规则的 `state` 为 `working`、`blocked`、`idle` 或 `unknown`，当它的所有条件都成立时成立：每个 `contains`（不区分大小写）、每个 `regex`、每个与某一行匹配的 `line_regex`、`all` 中的每一项、`any` 中的某一项，以及 `not` 中的每一项都不成立。`region` 选择规则读取的部分：`whole_recent`（默认）、`bottom_lines(n)`、`bottom_non_empty_lines(n)`、`top_non_empty_lines(n)`、`prompt_box_body`、`above_prompt_box`、`after_last_horizontal_rule`、`osc_title`（终端标题）、`osc_progress`（报告的进度）等。Kova 自带的清单（[`internal/detect/manifests`](https://github.com/cuikaipeng/kero/tree/main/internal/detect/manifests)）展示了全部用法。
+在与屏幕匹配的规则中，优先级（`priority`）最高的胜出；都不匹配时，智能体为空闲。规则的 `state` 为 `working`、`blocked`、`idle` 或 `unknown`，当它的所有条件都成立时成立：每个 `contains`（不区分大小写）、每个 `regex`、每个与某一行匹配的 `line_regex`、`all` 中的每一项、`any` 中的某一项，以及 `not` 中的每一项都不成立。`region` 选择规则读取的部分：`whole_recent`（默认）、`bottom_lines(n)`、`bottom_non_empty_lines(n)`、`top_non_empty_lines(n)`、`prompt_box_body`、`above_prompt_box`、`after_last_horizontal_rule`、`osc_title`（终端标题）、`osc_progress`（报告的进度）等。Kova 自带的清单（[`internal/detect/manifests`](https://github.com/cuikaipeng/kova/tree/main/internal/detect/manifests)）展示了全部用法。
 
 `id` 为 Kova 已有智能体（如 `claude` 或 `codex`）的条目会替换它的规则，其 `executables` 会增加 Kova 识别它的程序名。
 

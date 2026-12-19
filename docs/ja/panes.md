@@ -60,7 +60,7 @@ Kova の中で実行すると、`kova split` は実行したペインを分割�
 
 ```sh
 kova split --url localhost:5173
-kova new --url https://github.com/cuikaipeng/kero/pulls
+kova new --url https://github.com/cuikaipeng/kova/pulls
 ```
 
 その後、エージェントは `kova browser` で、あなたと同じようにページを使えます: クリック、入力、テキストの読み取り、読み込みの待機、スクリーンショット。[コマンドライン](./cli.md#browsing)を参照してください。

@@ -25,7 +25,7 @@ func unit(exe string) string {
 	return fmt.Sprintf(`# Kova's daemon, which runs the sessions: written by kova daemon install-service.
 [Unit]
 Description=Kova sessions (kovad)
-Documentation=https://github.com/cuikaipeng/kero/blob/main/docs/remote.md
+Documentation=https://github.com/cuikaipeng/kova/blob/main/docs/remote.md
 
 [Service]
 Type=simple

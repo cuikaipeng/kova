@@ -51,7 +51,7 @@ visible_working = true
 any = [{ contains = ["hopping…"] }, { regex = ['[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏] Working'] }]
 ```
 
-画面に一致したルールのうち、優先度（`priority`）の最も高いものが勝ちます。どれも一致しなければ、エージェントはアイドルです。ルールの `state` は `working`、`blocked`、`idle`、`unknown` のいずれかで、すべての条件が成り立つときに成り立ちます：`contains` のすべて（大文字と小文字を区別しない）、`regex` のすべて、ある行に一致する `line_regex` のすべて、`all` のすべて、`any` のいずれか、そして `not` のどれでもないこと。`region` はルールが読む部分を選びます：`whole_recent`（既定）、`bottom_lines(n)`、`bottom_non_empty_lines(n)`、`top_non_empty_lines(n)`、`prompt_box_body`、`above_prompt_box`、`after_last_horizontal_rule`、`osc_title`（ターミナルのタイトル）、`osc_progress`（報告された進捗）など。Kova に付属するマニフェスト（[`internal/detect/manifests`](https://github.com/cuikaipeng/kero/tree/main/internal/detect/manifests)）にすべての例があります。
+画面に一致したルールのうち、優先度（`priority`）の最も高いものが勝ちます。どれも一致しなければ、エージェントはアイドルです。ルールの `state` は `working`、`blocked`、`idle`、`unknown` のいずれかで、すべての条件が成り立つときに成り立ちます：`contains` のすべて（大文字と小文字を区別しない）、`regex` のすべて、ある行に一致する `line_regex` のすべて、`all` のすべて、`any` のいずれか、そして `not` のどれでもないこと。`region` はルールが読む部分を選びます：`whole_recent`（既定）、`bottom_lines(n)`、`bottom_non_empty_lines(n)`、`top_non_empty_lines(n)`、`prompt_box_body`、`above_prompt_box`、`after_last_horizontal_rule`、`osc_title`（ターミナルのタイトル）、`osc_progress`（報告された進捗）など。Kova に付属するマニフェスト（[`internal/detect/manifests`](https://github.com/cuikaipeng/kova/tree/main/internal/detect/manifests)）にすべての例があります。
 
 `id` が Kova のエージェント（`claude` や `codex` など）と同じエージェントは、そのルールを置き換え、`executables` は Kova がそれと見なすプログラム名を追加します。
 

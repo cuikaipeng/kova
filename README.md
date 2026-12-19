@@ -13,7 +13,7 @@ Run Claude Code, Codex, dev servers, or built-in SSH sessions each in its own se
 
 ## Install
 
-Download Kova from the [releases page](https://github.com/cuikaipeng/kero/releases), then choose **Kova › Install Command Line Tool…** to put `kova` on your `PATH`.
+Download Kova from the [releases page](https://github.com/cuikaipeng/kova/releases), then choose **Kova › Install Command Line Tool…** to put `kova` on your `PATH`.
 
 > [!NOTE]
 > **macOS:** Kova releases are ad-hoc signed (not Apple-notarized). If macOS warns that the app is damaged or cannot be verified on first launch, drag **Kova.app** to `/Applications` and run:
@@ -28,13 +28,13 @@ kova new -n fix-login -- claude
 To run sessions on a Linux server, a Mac or a Windows PC, install the server build there, then add the machine in **Settings › Hosts**:
 
 ```sh
-curl -fsSL https://github.com/cuikaipeng/kero/releases/latest/download/install-server.sh | sh
+curl -fsSL https://github.com/cuikaipeng/kova/releases/latest/download/install-server.sh | sh
 ```
 
 On Windows, in PowerShell:
 
 ```powershell
-irm https://github.com/cuikaipeng/kero/releases/latest/download/install-server.ps1 | iex
+irm https://github.com/cuikaipeng/kova/releases/latest/download/install-server.ps1 | iex
 ```
 
 See the [docs](docs/index.md) for more.

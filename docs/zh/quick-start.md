@@ -9,7 +9,7 @@ description: 安装 Kova，打开项目，启动你的第一个智能体会话�
 
 ## 安装
 
-从[发布页面](https://github.com/cuikaipeng/kero/releases)下载最新版 Kova。在 macOS 上，将 **Kova.app** 拖入“应用程序”文件夹；在 Windows 上，运行 **Kova Setup** 安装程序，无需管理员权限。
+从[发布页面](https://github.com/cuikaipeng/kova/releases)下载最新版 Kova。在 macOS 上，将 **Kova.app** 拖入“应用程序”文件夹；在 Windows 上，运行 **Kova Setup** 安装程序，无需管理员权限。
 
 在 Windows 上，如果装有 PowerShell 7，会话默认使用它，否则使用 Windows PowerShell；如需其他 shell，例如 `cmd` 或 Git Bash 的 `bash`，可在 **设置 › Shell** 中选择。由于依赖伪控制台，Kova 需要 Windows 10 1809 或更高版本。
 

@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for reporting. Please search [existing issues](https://github.com/cuikaipeng/kero/issues) first, and update to the [latest release](https://github.com/cuikaipeng/kero/releases) to check it still happens.
+        Thanks for reporting. Please search [existing issues](https://github.com/cuikaipeng/kova/issues) first, and update to the [latest release](https://github.com/cuikaipeng/kova/releases) to check it still happens.
   - type: textarea
     id: what
     attributes:

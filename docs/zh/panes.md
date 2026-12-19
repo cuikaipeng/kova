@@ -60,7 +60,7 @@ kova split --right --ratio 0.3 -- go test ./... -count=1
 
 ```sh
 kova split --url localhost:5173
-kova new --url https://github.com/cuikaipeng/kero/pulls
+kova new --url https://github.com/cuikaipeng/kova/pulls
 ```
 
 之后智能体就能像你一样通过 `kova browser` 使用这个页面：点击、输入、读取文本、等待加载以及截图。参见[命令行](./cli.md#browsing)。

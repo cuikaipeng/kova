@@ -25,13 +25,13 @@ Kova は、Linux の開発マシン、クラウドの VM、机の下の Mac mini
 Linux マシン、クラウドの VM など、アプリのないマシンには、サーバー版の Kova をインストールします。root や管理者権限、ディスプレイ、GTK は不要です。Linux や macOS では:
 
 ```sh
-curl -fsSL https://github.com/cuikaipeng/kero/releases/latest/download/install-server.sh | sh
+curl -fsSL https://github.com/cuikaipeng/kova/releases/latest/download/install-server.sh | sh
 ```
 
 Windows では、PowerShell で:
 
 ```powershell
-irm https://github.com/cuikaipeng/kero/releases/latest/download/install-server.ps1 | iex
+irm https://github.com/cuikaipeng/kova/releases/latest/download/install-server.ps1 | iex
 ```
 
 ### ホストを追加する

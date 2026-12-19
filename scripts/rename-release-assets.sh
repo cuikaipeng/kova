@@ -9,7 +9,7 @@
 set -eu
 
 tag="${1:?usage: sh scripts/rename-release-assets.sh <tag> [owner/repo]}"
-repo="${2:-${GITHUB_REPOSITORY:-cuikaipeng/kero}}"
+repo="${2:-${GITHUB_REPOSITORY:-cuikaipeng/kova}}"
 version="${tag#v}"
 
 map_name() {

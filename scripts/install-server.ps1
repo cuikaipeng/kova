@@ -4,7 +4,7 @@
 # on, so that Kova on another machine shows this one's sessions, over SSH
 # (Settings > Hosts).
 #
-#   irm https://github.com/cuikaipeng/kero/releases/latest/download/install-server.ps1 | iex
+#   irm https://github.com/cuikaipeng/kova/releases/latest/download/install-server.ps1 | iex
 #   & ([scriptblock]::Create((irm <that url>))) -Version 2.1.0 -NoService
 #   ... -Uninstall
 #
@@ -19,7 +19,7 @@ param(
 	[switch]$Uninstall
 )
 
-$repo = 'cuikaipeng/kero'
+$repo = 'cuikaipeng/kova'
 $lib = Join-Path $env:LOCALAPPDATA 'Programs\kova-server'
 $kova = Join-Path $lib 'kova.exe'
 # The file that tells an install of this script's, which updates itself.

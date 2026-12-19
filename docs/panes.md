@@ -60,7 +60,7 @@ From a shell, or an agent, open one with `--url`:
 
 ```sh
 kova split --url localhost:5173
-kova new --url https://github.com/cuikaipeng/kero/pulls
+kova new --url https://github.com/cuikaipeng/kova/pulls
 ```
 
 An agent can then use the page as you would, with `kova browser`: click, type, read its text, wait for it and take a screenshot. See [Command Line](./cli.md#browsing).

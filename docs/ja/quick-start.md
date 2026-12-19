@@ -9,7 +9,7 @@ Kova をインストールしてプロジェクトを開き、終了しても動
 
 ## インストール
 
-[リリースページ](https://github.com/cuikaipeng/kero/releases)から最新の Kova をダウンロードします。macOS では **Kova.app** を“アプリケーション”フォルダにドラッグします。Windows では **Kova Setup** インストーラを実行します。管理者権限は不要です。
+[リリースページ](https://github.com/cuikaipeng/kova/releases)から最新の Kova をダウンロードします。macOS では **Kova.app** を“アプリケーション”フォルダにドラッグします。Windows では **Kova Setup** インストーラを実行します。管理者権限は不要です。
 
 Windows では、セッションは PowerShell 7 がインストールされていればそれで、なければ Windows PowerShell で動きます。`cmd` や Git Bash の `bash` など別のシェルは、**設定 › シェル**で選べます。疑似コンソールを使うため、Kova には Windows 10 1809 以降が必要です。
 

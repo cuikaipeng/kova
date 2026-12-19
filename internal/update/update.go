@@ -34,7 +34,7 @@ import (
 const PublicKey = "Lvjd7RcAgvbLwdPF98vhjbc6F5zy5sowe6kNF/8PJ6M="
 
 // Repo is the GitHub repository of Kova's releases.
-const Repo = "cuikaipeng/kero"
+const Repo = "cuikaipeng/kova"
 
 // maxArchive bounds an archive's download.
 const maxArchive = 256 << 20

@@ -16,7 +16,7 @@ func TestBrowserTarget(t *testing.T) {
 	t.Setenv("KOVA_CONFIG", filepath.Join(t.TempDir(), "config"))
 	st := proto.State{Sessions: []proto.Session{
 		{ID: "s1", Focus: "t1", Panes: []proto.Pane{{ID: "t1"}, {ID: "b1", URL: "http://localhost:3000"}}},
-		{ID: "s2", Focus: "b3", Panes: []proto.Pane{{ID: "b2", URL: "https://github.com/cuikaipeng/kero"}, {ID: "b3", URL: "https://go.dev"}}},
+		{ID: "s2", Focus: "b3", Panes: []proto.Pane{{ID: "b2", URL: "https://github.com/cuikaipeng/kova"}, {ID: "b3", URL: "https://go.dev"}}},
 		{ID: "s3", Focus: "t3", Panes: []proto.Pane{{ID: "t3"}, {ID: "b4", URL: "https://a.dev"}, {ID: "b5", URL: "https://b.dev"}}},
 		{ID: "s4", Focus: "t4", Panes: []proto.Pane{{ID: "t4"}}},
 	}}
