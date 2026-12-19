@@ -102,7 +102,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
-        run: go tool mygo build -platform "${{ matrix.platform }}" -upload
+        run: |
+          # Retry upload when parallel matrix jobs momentarily race on SHA256SUMS --clobber.
+          for attempt in 1 2 3; do
+            if go tool mygo build -platform "${{ matrix.platform }}" -upload; then
+              exit 0
+            fi
+            [ "$attempt" -lt 3 ] || exit 1
+            echo "Build/upload attempt $attempt failed; retrying in 5s..."
+            sleep 5
+          done
 
   # What a release is of passes its tests, as from a branch run by hand.
   test:
