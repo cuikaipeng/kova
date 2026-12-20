@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0
+
+- **Live SSH Server Monitor.** Open the new **Monitor** tab beside **SFTP** in the right sidebar (or press <kbd>⌥</kbd><kbd>⌘</kbd><kbd>M</kbd> / <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>M</kbd>) to watch real-time CPU usage, Memory & Swap, Load Average (1/5/15m), Network RX/TX throughput with sparklines, Disk mounts, and Top Processes over your existing SSH connection — supporting both Linux and macOS servers, with full hover tooltips for OS/kernel details, CPU model, and core-normalized load explanations.
+- **Dual-Pane SFTP (Local ↔ Remote).** Click the Dual-Pane icon beside the SFTP path bar, choose **Open Dual-Pane SFTP** from an SSH session's context menu, or press <kbd>⌥</kbd><kbd>⌘</kbd><kbd>S</kbd> (<kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>S</kbd>) to expand a full-width side-by-side workspace with your local folders on the left and the remote server on the right. Drag and drop files or folders in either direction (including dropping onto specific subfolders or directly from Finder/Explorer), multi-select with <kbd>⌘</kbd>/<kbd>Shift</kbd>, create folders inline, resolve conflicts with Replace/Skip, and jump straight back to the live terminal at any time.
+- **Real-time SFTP transfer progress & cancellation.** Uploads and downloads now display live progress cards with progress bar, percentage, transferred/total size, transfer speed, ETA, multi-file progress counters, current file name, and a cancel button that cleanly stops transfers and removes partial files.
+- **Icon & documentation polish.** Refined the Kova app and tray icons (removing the gray outer bezel) and updated READMEs with light/dark/SSH Quick Connect previews.
+
 ## 0.1.1
 
 - **Fixed local terminals grouping under SSH.** Virtual SSH sidebar groups are now isolated from local directory projects and automatically pruned when their last SSH session closes. Clicking `+` or pressing <kbd>⌘</kbd><kbd>T</kbd> — even after closing an SSH session or while an SSH session is selected — now starts a local terminal in your local project / `Home` (`~`) instead of under `SSH`.
