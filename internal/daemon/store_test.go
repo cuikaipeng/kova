@@ -252,3 +252,110 @@ func TestUnreadableStateIsKept(t *testing.T) {
 		t.Fatalf("the state was written over: %q", b)
 	}
 }
+
+// An untouched interactive shell does not persist its initial prompt across
+// daemon restarts, and a restored pane with real scrollback does not stack
+// duplicate "── restored ──" dividers until the user actually interacts with it.
+func TestIdleShellAndRestoredPaneDoNotStackPrompts(t *testing.T) {
+	d := testDaemon(t)
+	if err := os.MkdirAll(filepath.Join(d.dir, "sessions"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	// 1. Brand-new interactive shell pane without user input: history is not saved.
+	s, err := d.create(proto.CreateParams{Dir: d.dir, Cols: 80, Rows: 24})
+	if err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	p := d.findPane(s.Panes[0].ID)
+	if p == nil {
+		t.Fatal("created pane missing")
+	}
+	t.Cleanup(func() { p.close() })
+	// Simulate the shell drawing its startup prompt + window focus reports.
+	p.output([]byte("(base) user@mac ~ % "))
+	_ = p.input([]byte("\x1b[I"))
+	_ = p.input([]byte("\x1b[O"))
+	d.saveHistories(true)
+	if _, err := os.Stat(d.historyPath(p.info.ID)); !os.IsNotExist(err) {
+		t.Fatalf("untouched shell should not write history file, stat err=%v", err)
+	}
+
+	// Once real user input arrives, live terminal history IS saved.
+	if err := p.input([]byte("echo hi\r")); err != nil {
+		t.Fatalf("input: %v", err)
+	}
+	p.output([]byte("echo hi\r\nhi\r\n(base) user@mac ~ % "))
+	d.saveHistories(true)
+	saved1, err := os.ReadFile(d.historyPath(p.info.ID))
+	if err != nil || !strings.Contains(string(saved1), "hi") {
+		t.Fatalf("expected live history saved after input, err=%v got=%q", err, saved1)
+	}
+
+	// 2. Repeated restarts without new user input never stack "── restored ──" banners.
+	sp := savedPane{ID: p.info.ID, Dir: d.dir, Cols: 80, Rows: 24}
+	for i, when := range []string{"Sun Dec 20 18:20", "Sun Dec 20 18:21", "Sun Dec 20 18:41"} {
+		rp := d.restorePane(s.ID, sp, when, false)
+		if rp == nil {
+			t.Fatalf("restore %d failed", i)
+		}
+		rp.output([]byte("(base) user@mac ~ % "))
+		text := rp.readText(true, 0)
+		if got := strings.Count(text, "── restored · session ended "); got != 1 {
+			rp.close()
+			t.Fatalf("restore %d: expected exactly 1 restored banner, got %d:\n%s", i, got, text)
+		}
+		if !strings.Contains(text, "hi") {
+			rp.close()
+			t.Fatalf("restore %d: lost original output:\n%s", i, text)
+		}
+		if h := rp.history(true); h != nil {
+			if err := writeAtomic(d.historyPath(sp.ID), h); err != nil {
+				rp.close()
+				t.Fatal(err)
+			}
+		}
+		rp.close()
+	}
+
+	// 3. Clearing scrollback in an untouched restored pane clears saved history too.
+	rp := d.restorePane(s.ID, sp, "Sun Dec 20 18:45", false)
+	if rp == nil {
+		t.Fatal("restore before clear failed")
+	}
+	rp.clear(proto.ClearScrollback)
+	if h := rp.history(true); h == nil || len(h) != 0 {
+		rp.close()
+		t.Fatalf("expected empty history slice after ClearScrollback, got %q", h)
+	}
+	rp.close()
+
+	// 4. Restored disconnected SSH pane does not stack duplicate SSH restore banners.
+	sshID := "ssh-idle-restore"
+	sshOrig := []byte("Welcome to prod\r\n")
+	if err := writeAtomic(d.historyPath(sshID), sshOrig); err != nil {
+		t.Fatal(err)
+	}
+	sshSP := savedPane{
+		ID: sshID, Cols: 80, Rows: 24,
+		SSH: &proto.SSHPane{ProfileID: "p1", Name: "prod", Host: "10.0.0.1", User: "ops"},
+	}
+	for i, when := range []string{"Sun Dec 20 18:20", "Sun Dec 20 18:21"} {
+		srp := d.restorePane("s-ssh", sshSP, when, false)
+		if srp == nil {
+			t.Fatalf("ssh restore %d failed", i)
+		}
+		text := srp.readText(true, 0)
+		if got := strings.Count(text, "SSH session restored"); got != 1 {
+			srp.close()
+			t.Fatalf("ssh restore %d: expected 1 SSH restored banner, got %d:\n%s", i, got, text)
+		}
+		if h := srp.history(true); h != nil {
+			if err := writeAtomic(d.historyPath(sshID), h); err != nil {
+				srp.close()
+				t.Fatal(err)
+			}
+		}
+		srp.close()
+	}
+}

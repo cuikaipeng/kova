@@ -56,6 +56,13 @@ type pane struct {
 	cwdAt    time.Time
 
 	dirty bool // output since the history on disk
+	// idleHistorySet is true while a freshly started interactive shell or a
+	// restored pane has received no user input yet. While set, history()
+	// returns idleHistory (the pre-restore scrollback, or nil for a brand-new
+	// empty shell) so repeated restarts never stack unused shell prompts or
+	// duplicate "── restored ──" banners.
+	idleHistorySet bool
+	idleHistory    []byte
 	// seen is what the screen showed when the status last came from it,
 	// which a status of other origin (a notification, the user's input)
 	// then stands against until the screen shows something else; looked
@@ -558,6 +565,10 @@ func (s *pane) input(p []byte) error {
 	s.mu.Lock()
 	proc := s.proc
 	changed := false
+	if proc != nil && len(p) > 0 && typed(p) {
+		s.idleHistorySet = false
+		s.idleHistory = nil
+	}
 	if len(s.records) > 0 {
 		s.dismissFinished()
 	}
@@ -749,6 +760,9 @@ func (s *pane) clear(what byte) {
 		return
 	}
 	s.dirty = true
+	if s.idleHistorySet {
+		s.idleHistory = []byte{}
+	}
 	s.looked = false
 	s.frameSoon()
 }
@@ -983,6 +997,9 @@ func (s *pane) history(force bool) []byte {
 		return nil
 	}
 	s.dirty = false
+	if s.idleHistorySet {
+		return s.idleHistory
+	}
 	return s.term.History()
 }
 

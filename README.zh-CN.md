@@ -1,5 +1,9 @@
 <p align="center">
-  <img src="resources/icon.png" width="96" height="96" alt="Kova icon" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="resources/icon-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="resources/icon.png" />
+    <img src="resources/icon.png" width="96" height="96" alt="Kova icon" />
+  </picture>
 </p>
 
 <h1 align="center">Kova</h1>

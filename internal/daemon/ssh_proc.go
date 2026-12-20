@@ -132,6 +132,8 @@ func (s *pane) startSSH(trustKeys []string) error {
 		return fmt.Errorf("session %s is running", s.info.ID)
 	}
 	s.proc = proc
+	s.idleHistorySet = false
+	s.idleHistory = nil
 	s.shellPID = 0
 	s.info.PID = 0
 	s.info.Shell = "ssh"

@@ -292,9 +292,12 @@ func (d *Daemon) restorePane(sid string, sp savedPane, when string, resumeAgents
 			d.log.Printf("restoring SSH pane %s: %v", sp.ID, err)
 			return nil
 		}
-		if h, err := os.ReadFile(d.historyPath(sp.ID)); err == nil && len(h) > 0 {
+		h, _ := os.ReadFile(d.historyPath(sp.ID))
+		if len(h) > 0 {
 			p.term.Feed(h)
+			p.idleHistory = slices.Clone(h)
 		}
+		p.idleHistorySet = true
 		p.term.Feed([]byte("\x1b[2m── SSH session restored (" + when + ") · press ⌘⇧R or click Reconnect ──\x1b[0m\r\n"))
 		p.dirty = true
 		return p
@@ -326,6 +329,12 @@ func (d *Daemon) restorePane(sid string, sp savedPane, when string, resumeAgents
 	} else if err != nil && !os.IsNotExist(err) {
 		// The pane restores without its scrollback, and the log says so.
 		d.log.Printf("restoring the history of %s: %v", sp.ID, err)
+	}
+	if len(command) == 0 && len(sp.Command) == 0 && sp.Agent == nil {
+		p.idleHistorySet = true
+		if err == nil && len(h) > 0 {
+			p.idleHistory = slices.Clone(h)
+		}
 	}
 	// Marked for the history's save before the shell starts: the pump
 	// that reads its output marks the pane under its lock, and a mark

@@ -292,6 +292,11 @@ func (d *Daemon) startPane(sid string, p proto.CreateParams, dir string) (*pane,
 		}
 		return pn, nil
 	}
+	if len(p.Command) == 0 {
+		// An interactive shell with no user input yet only draws its initial
+		// prompt; don't persist that unused prompt as scrollback across restarts.
+		pn.idleHistorySet = true
+	}
 	if err := pn.start(p.Command, p.Env); err != nil {
 		pn.term.Close()
 		return nil, err

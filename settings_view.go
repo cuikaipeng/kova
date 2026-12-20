@@ -133,6 +133,7 @@ func (a *App) openSettings(page string) {
 		Vibrancy: vibrancyFor(a.set),
 		Content:  ui.View(a.settingsView),
 	}))
+	a.applyWindowIcon(a.setWin)
 	a.setWin.OnClosed(func() {
 		offUpdates()
 		if a.ss.preview != nil {

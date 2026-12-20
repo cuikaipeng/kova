@@ -179,6 +179,7 @@ func (a *App) makeQuick() {
 		Height:        400,
 		Content:       ui.View(a.quickView),
 	})
+	a.applyWindowIcon(q.win)
 	// Closing it, as with ⌘W, hides it; quitting destroys it.
 	q.win.OnClose(func(e *mygo.CloseEvent) {
 		e.PreventDefault()

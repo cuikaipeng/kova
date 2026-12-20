@@ -18,6 +18,15 @@ import (
 // Linux. While it shows, closing the window leaves Kova running there,
 // until the user quits; the icon opens the window again.
 
+// appIconLight and appIconDark are Kova's light (default bundled) and dark
+// app icons, swapped dynamically as the effective appearance changes.
+//
+//go:embed resources/icon.png
+var appIconLight []byte
+
+//go:embed resources/icon-dark.png
+var appIconDark []byte
+
 // trayTemplate is the fox of the app's icon, black on transparent for
 // macOS to tint: 14 points tall in the menu bar's 18, as other apps'
 // icons are, at 2×.
@@ -25,10 +34,31 @@ import (
 //go:embed icons/tray-template.png
 var trayTemplate []byte
 
-// trayColor is the app's icon, for the notification area.
+// trayLight and trayDark are the light and dark app icons at 64×64 for the
+// Windows and Linux notification area.
 //
 //go:embed icons/tray.png
-var trayColor []byte
+var trayLight []byte
+
+//go:embed icons/tray-dark.png
+var trayDark []byte
+
+func appIconPNG(dark bool) []byte {
+	if dark {
+		return appIconDark
+	}
+	return appIconLight
+}
+
+func trayIconFor(goos string, dark bool) ([]byte, bool) {
+	if goos == "darwin" {
+		return trayTemplate, true
+	}
+	if dark {
+		return trayDark, false
+	}
+	return trayLight, false
+}
 
 // showsTray tells whether the app's icon shows in the menu bar or the
 // notification area.
@@ -58,15 +88,58 @@ func (a *App) changeAppIcon() {
 	a.applyTray()
 }
 
+// applyWindowIcon sets w's window/taskbar icon on Windows and Linux to match
+// the current appearance. macOS uses the app's Dock icon instead.
+func (a *App) applyWindowIcon(w *mygo.Window) {
+	if w == nil || runtime.GOOS == "darwin" {
+		return
+	}
+	if err := w.SetIcon(appIconPNG(mygo.Theme.IsDark())); err != nil {
+		log.Println("kova: window icon:", err)
+	}
+}
+
+// syncAppIcon switches the Dock, window/taskbar, and notification-area icons
+// to match Kova's effective light or dark appearance.
+func (a *App) syncAppIcon() {
+	dark := mygo.Theme.IsDark()
+	if !a.iconSet || a.iconDark != dark {
+		a.iconSet, a.iconDark = true, dark
+		if runtime.GOOS == "darwin" {
+			if err := mygo.App.Dock.SetIcon(appIconPNG(dark)); err != nil {
+				log.Println("kova: dock icon:", err)
+			}
+		} else {
+			a.applyWindowIcon(a.win)
+			a.applyWindowIcon(a.setWin)
+			a.applyWindowIcon(a.quick.win)
+		}
+	}
+	a.syncTrayIcon()
+}
+
+// syncTrayIcon updates the Windows/Linux tray icon for dark or light mode.
+// macOS uses a template image that AppKit tints automatically.
+func (a *App) syncTrayIcon() {
+	if a.tray == nil || runtime.GOOS == "darwin" {
+		return
+	}
+	dark := mygo.Theme.IsDark()
+	if a.set.Appearance == "system" {
+		dark = a.tray.Dark()
+	}
+	icon, template := trayIconFor(runtime.GOOS, dark)
+	if err := a.tray.SetIcon(icon, template); err != nil {
+		log.Println("kova: tray icon:", err)
+	}
+}
+
 // applyTray adds or removes the icon in the menu bar or notification area,
 // as the settings say, in the running app.
 func (a *App) applyTray() {
 	switch show := showsTray(a.set); {
 	case show && a.tray == nil:
-		icon, template := trayColor, false
-		if runtime.GOOS == "darwin" {
-			icon, template = trayTemplate, true
-		}
+		icon, template := trayIconFor(runtime.GOOS, mygo.Theme.IsDark())
 		t, err := mygo.NewTray(mygo.TrayOptions{ID: "kova", Icon: icon, IconIsTemplate: template, ToolTip: mygo.App.Name(), Menu: a.trayMenu()})
 		if err != nil {
 			log.Println("kova: tray:", err)
@@ -74,7 +147,11 @@ func (a *App) applyTray() {
 		}
 		// Windows' left click, where the right one opens the menu.
 		t.OnClick(a.showWindow)
+		if runtime.GOOS != "darwin" {
+			t.OnAppearanceChange(a.syncTrayIcon)
+		}
 		a.tray = t
+		a.syncTrayIcon()
 	case !show && a.tray != nil:
 		a.tray.Destroy()
 		a.tray = nil

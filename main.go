@@ -133,6 +133,8 @@ func runApp() {
 		a.keepAwake()
 		a.openWindow()
 		a.applyTray()
+		a.syncAppIcon()
+		mygo.Theme.OnUpdated(a.syncAppIcon)
 		a.applyGlobalShortcuts()
 		a.idleTime = mygo.Power.IdleTime
 		go a.watchReturn()
@@ -161,6 +163,7 @@ func (a *App) openWindow() {
 		Content:   ui.View(a.view),
 	}))
 	a.winOpen = true
+	a.applyWindowIcon(a.win)
 	a.updateTitle()
 	a.win.OnFocus(func() { a.update(func() { a.focused = true; a.claimShown(); a.reportView(); a.focusGone() }) })
 	a.win.OnBlur(func() { a.update(func() { a.focused = false; a.reportView() }) })

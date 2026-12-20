@@ -92,7 +92,9 @@ type App struct {
 	// still takes the updates of Window.Update, which run without it.
 	win     *mygo.Window
 	winOpen bool
-	tray    *mygo.Tray // the icon in the menu bar or notification area, while it shows
+	tray     *mygo.Tray // the icon in the menu bar or notification area, while it shows
+	iconSet  bool       // whether syncAppIcon applied an appearance icon
+	iconDark bool       // last dark-mode state applied to the app/Dock icon
 	awake   awakeHold  // keeps the computer from sleeping, as Keep computer awake asks
 	// ending is set once quit-ends-sessions has begun ending this
 	// machine's sessions: the quit that teardown runs is coming, and a
@@ -1038,6 +1040,7 @@ func (a *App) apply(s settings.Settings, save bool) error {
 	if old.Appearance != s.Appearance && a.win != nil {
 		// Only in the running app: before it runs, the call waits for it.
 		mygo.Theme.SetSource(mygo.ThemeSource(s.Appearance))
+		a.syncAppIcon()
 	}
 	if old.Language != s.Language && a.win != nil {
 		mygo.App.SetLocale(localeTag(s.Language))
