@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.1
+
+- **Adaptive Light & Dark app icons (Light default).** Kova now ships with a new cool mist-white Light Mode icon as its default bundled icon and a matching refined Dark Mode companion icon, automatically switching the macOS Dock icon and Windows/Linux window, taskbar, and notification-area icons whenever the system appearance or Kova's appearance (<kbd>⌘</kbd><kbd>⇧</kbd><kbd>L</kbd>) changes.
+- **Cleaner session restores without stacked prompts.** Untouched interactive shells no longer persist their initial empty prompt across daemon restarts, and idle restored local or disconnected SSH panes preserve their pre-restore scrollback without stacking duplicate `── restored ──` banners until you interact or reconnect.
+- **Adaptive README logo.** `README.md` and `README.zh-CN.md` now automatically display the Light or Dark Kova icon to match GitHub's color scheme.
+
 ## 0.2.0
 
 - **Live SSH Server Monitor.** Open the new **Monitor** tab beside **SFTP** in the right sidebar (or press <kbd>⌥</kbd><kbd>⌘</kbd><kbd>M</kbd> / <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>M</kbd>) to watch real-time CPU usage, Memory & Swap, Load Average (1/5/15m), Network RX/TX throughput with sparklines, Disk mounts, and Top Processes over your existing SSH connection — supporting both Linux and macOS servers, with full hover tooltips for OS/kernel details, CPU model, and core-normalized load explanations.
