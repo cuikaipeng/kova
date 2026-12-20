@@ -42,7 +42,7 @@ type filesState struct {
 	sftpLastTermDir map[string]string
 	sftpPathEdit    string
 	sftpPathKey     string
-	sftpBusy        string
+	sftpTransfers   []*sftpTransfer
 }
 
 // dirList is a folder as kerod listed it.
@@ -263,6 +263,22 @@ func (a *App) filesSide(c *ui.Context, pal *palette, s *proto.Session) {
 				textField(c, "sftp-path", &fs.sftpPathEdit, locales.SftpPathPlaceholder(), 0, pal).Font("monospace").OnSubmit(func() {
 					a.setSFTPRoot(p.ID, fs.sftpPathEdit)
 				})
+				dualOpen := a.isSFTPDualOpen(s)
+				dualTip := a.tip(locales.SftpDualOpen(), "sftpDual.toggle")
+				if dualOpen {
+					dualTip = a.tip(locales.SftpDualBack(), "sftpDual.toggle")
+				}
+				dualBtn := ui.ButtonBase(c.Key("sftp-dual")).Size(28, 26).Radius(6).Center().TextColor(pal.textMuted).Label(locales.SftpDualOpen()).Tooltip(dualTip)
+				switch {
+				case dualOpen:
+					dualBtn.Background(pal.accent.Alpha(0.14)).TextColor(pal.accent)
+				case dualBtn.Hovered():
+					dualBtn.Background(pal.rowHover).TextColor(pal.text)
+				}
+				dualBtn.Children(func() { ui.Icon(c, dualPaneIcon).Size(16, 16) })
+				if dualBtn.Clicked() {
+					a.toggleSFTPDual()
+				}
 			})
 			ui.Row(c).Height(26).Gap(0).AlignItems(ui.Center).Children(func() {
 				iconButton(c, "sftp-up", upFolderIcon, locales.SftpGoUp(), pal, func() {
@@ -302,11 +318,8 @@ func (a *App) filesSide(c *ui.Context, pal *palette, s *proto.Session) {
 					}
 				})
 			})
-			if fs.sftpBusy != "" {
-				ui.Row(c).Gap(6).AlignItems(ui.Center).Padding(2, 4).Children(func() {
-					ui.Spinner(c).Size(11, 11)
-					ui.Text(c, fs.sftpBusy).FontSize(11.5).TextColor(pal.textMuted)
-				})
+			if !a.isSFTPDualOpen(s) {
+				a.sftpTransfersView(c, pal, p.ID)
 			}
 		})
 	} else {

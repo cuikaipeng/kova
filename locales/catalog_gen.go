@@ -4278,6 +4278,26 @@ func (msgs Messages) ActionToggleFiles() string {
 	return Catalog.Format(msgs.locale, "actionToggleFiles", nil)
 }
 
+// ActionToggleMonitor says "Toggle Server Monitor"
+// in the language the app shows.
+func ActionToggleMonitor() string { return In(i18n.Locale()).ActionToggleMonitor() }
+
+// ActionToggleMonitor says "Toggle Server Monitor"
+// in the language of msgs.
+func (msgs Messages) ActionToggleMonitor() string {
+	return Catalog.Format(msgs.locale, "actionToggleMonitor", nil)
+}
+
+// ActionToggleSftpDual says "Toggle Dual-Pane SFTP"
+// in the language the app shows.
+func ActionToggleSftpDual() string { return In(i18n.Locale()).ActionToggleSftpDual() }
+
+// ActionToggleSftpDual says "Toggle Dual-Pane SFTP"
+// in the language of msgs.
+func (msgs Messages) ActionToggleSftpDual() string {
+	return Catalog.Format(msgs.locale, "actionToggleSftpDual", nil)
+}
+
 // ActionToggleRightSidebar says "Toggle Right Sidebar"
 // in the language the app shows.
 func ActionToggleRightSidebar() string { return In(i18n.Locale()).ActionToggleRightSidebar() }
@@ -7376,6 +7396,16 @@ func (msgs Messages) SshOpenSftp() string {
 	return Catalog.Format(msgs.locale, "sshOpenSftp", nil)
 }
 
+// SshOpenMonitor says "Server Monitor"
+// in the language the app shows.
+func SshOpenMonitor() string { return In(i18n.Locale()).SshOpenMonitor() }
+
+// SshOpenMonitor says "Server Monitor"
+// in the language of msgs.
+func (msgs Messages) SshOpenMonitor() string {
+	return Catalog.Format(msgs.locale, "sshOpenMonitor", nil)
+}
+
 // SshCopyTarget says "Copy SSH Address"
 // in the language the app shows.
 func SshCopyTarget() string { return In(i18n.Locale()).SshCopyTarget() }
@@ -7576,6 +7606,246 @@ func (msgs Messages) SftpDownloadFailed(error string) string {
 	return Catalog.Format(msgs.locale, "sftpDownloadFailed", map[string]any{"error": error})
 }
 
+// SftpCancelTransfer says "Cancel transfer"
+// in the language the app shows.
+func SftpCancelTransfer() string { return In(i18n.Locale()).SftpCancelTransfer() }
+
+// SftpCancelTransfer says "Cancel transfer"
+// in the language of msgs.
+func (msgs Messages) SftpCancelTransfer() string {
+	return Catalog.Format(msgs.locale, "sftpCancelTransfer", nil)
+}
+
+// SftpTransferCanceled says "Transfer canceled"
+// in the language the app shows.
+func SftpTransferCanceled() string { return In(i18n.Locale()).SftpTransferCanceled() }
+
+// SftpTransferCanceled says "Transfer canceled"
+// in the language of msgs.
+func (msgs Messages) SftpTransferCanceled() string {
+	return Catalog.Format(msgs.locale, "sftpTransferCanceled", nil)
+}
+
+// SftpPreparing says "Preparing…"
+// in the language the app shows.
+func SftpPreparing() string { return In(i18n.Locale()).SftpPreparing() }
+
+// SftpPreparing says "Preparing…"
+// in the language of msgs.
+func (msgs Messages) SftpPreparing() string {
+	return Catalog.Format(msgs.locale, "sftpPreparing", nil)
+}
+
+// SftpCanceling says "Canceling…"
+// in the language the app shows.
+func SftpCanceling() string { return In(i18n.Locale()).SftpCanceling() }
+
+// SftpCanceling says "Canceling…"
+// in the language of msgs.
+func (msgs Messages) SftpCanceling() string {
+	return Catalog.Format(msgs.locale, "sftpCanceling", nil)
+}
+
+// SftpDualTitle says "Dual-Pane SFTP"
+// in the language the app shows.
+func SftpDualTitle() string { return In(i18n.Locale()).SftpDualTitle() }
+
+// SftpDualTitle says "Dual-Pane SFTP"
+// in the language of msgs.
+func (msgs Messages) SftpDualTitle() string {
+	return Catalog.Format(msgs.locale, "sftpDualTitle", nil)
+}
+
+// SftpDualOpen says "Open Dual-Pane SFTP"
+// in the language the app shows.
+func SftpDualOpen() string { return In(i18n.Locale()).SftpDualOpen() }
+
+// SftpDualOpen says "Open Dual-Pane SFTP"
+// in the language of msgs.
+func (msgs Messages) SftpDualOpen() string {
+	return Catalog.Format(msgs.locale, "sftpDualOpen", nil)
+}
+
+// SftpDualBack says "Back to Terminal"
+// in the language the app shows.
+func SftpDualBack() string { return In(i18n.Locale()).SftpDualBack() }
+
+// SftpDualBack says "Back to Terminal"
+// in the language of msgs.
+func (msgs Messages) SftpDualBack() string {
+	return Catalog.Format(msgs.locale, "sftpDualBack", nil)
+}
+
+// SftpDualLocal says "Local"
+// in the language the app shows.
+func SftpDualLocal() string { return In(i18n.Locale()).SftpDualLocal() }
+
+// SftpDualLocal says "Local"
+// in the language of msgs.
+func (msgs Messages) SftpDualLocal() string {
+	return Catalog.Format(msgs.locale, "sftpDualLocal", nil)
+}
+
+// SftpDualRemote says "Remote"
+// in the language the app shows.
+func SftpDualRemote() string { return In(i18n.Locale()).SftpDualRemote() }
+
+// SftpDualRemote says "Remote"
+// in the language of msgs.
+func (msgs Messages) SftpDualRemote() string {
+	return Catalog.Format(msgs.locale, "sftpDualRemote", nil)
+}
+
+// SftpDualColName says "Name"
+// in the language the app shows.
+func SftpDualColName() string { return In(i18n.Locale()).SftpDualColName() }
+
+// SftpDualColName says "Name"
+// in the language of msgs.
+func (msgs Messages) SftpDualColName() string {
+	return Catalog.Format(msgs.locale, "sftpDualColName", nil)
+}
+
+// SftpDualColSize says "Size"
+// in the language the app shows.
+func SftpDualColSize() string { return In(i18n.Locale()).SftpDualColSize() }
+
+// SftpDualColSize says "Size"
+// in the language of msgs.
+func (msgs Messages) SftpDualColSize() string {
+	return Catalog.Format(msgs.locale, "sftpDualColSize", nil)
+}
+
+// SftpDualColModified says "Modified"
+// in the language the app shows.
+func SftpDualColModified() string { return In(i18n.Locale()).SftpDualColModified() }
+
+// SftpDualColModified says "Modified"
+// in the language of msgs.
+func (msgs Messages) SftpDualColModified() string {
+	return Catalog.Format(msgs.locale, "sftpDualColModified", nil)
+}
+
+// SftpDualUploadSel says "Upload"
+// in the language the app shows.
+func SftpDualUploadSel() string { return In(i18n.Locale()).SftpDualUploadSel() }
+
+// SftpDualUploadSel says "Upload"
+// in the language of msgs.
+func (msgs Messages) SftpDualUploadSel() string {
+	return Catalog.Format(msgs.locale, "sftpDualUploadSel", nil)
+}
+
+// SftpDualDownloadSel says "Download"
+// in the language the app shows.
+func SftpDualDownloadSel() string { return In(i18n.Locale()).SftpDualDownloadSel() }
+
+// SftpDualDownloadSel says "Download"
+// in the language of msgs.
+func (msgs Messages) SftpDualDownloadSel() string {
+	return Catalog.Format(msgs.locale, "sftpDualDownloadSel", nil)
+}
+
+// SftpDualShowHidden says "Show hidden files"
+// in the language the app shows.
+func SftpDualShowHidden() string { return In(i18n.Locale()).SftpDualShowHidden() }
+
+// SftpDualShowHidden says "Show hidden files"
+// in the language of msgs.
+func (msgs Messages) SftpDualShowHidden() string {
+	return Catalog.Format(msgs.locale, "sftpDualShowHidden", nil)
+}
+
+// SftpDualHideHidden says "Hide hidden files"
+// in the language the app shows.
+func SftpDualHideHidden() string { return In(i18n.Locale()).SftpDualHideHidden() }
+
+// SftpDualHideHidden says "Hide hidden files"
+// in the language of msgs.
+func (msgs Messages) SftpDualHideHidden() string {
+	return Catalog.Format(msgs.locale, "sftpDualHideHidden", nil)
+}
+
+// SftpDualEmpty says "Empty folder"
+// in the language the app shows.
+func SftpDualEmpty() string { return In(i18n.Locale()).SftpDualEmpty() }
+
+// SftpDualEmpty says "Empty folder"
+// in the language of msgs.
+func (msgs Messages) SftpDualEmpty() string {
+	return Catalog.Format(msgs.locale, "sftpDualEmpty", nil)
+}
+
+// SftpDualDropUpload says "Drop to upload here"
+// in the language the app shows.
+func SftpDualDropUpload() string { return In(i18n.Locale()).SftpDualDropUpload() }
+
+// SftpDualDropUpload says "Drop to upload here"
+// in the language of msgs.
+func (msgs Messages) SftpDualDropUpload() string {
+	return Catalog.Format(msgs.locale, "sftpDualDropUpload", nil)
+}
+
+// SftpDualDropDownload says "Drop to download here"
+// in the language the app shows.
+func SftpDualDropDownload() string { return In(i18n.Locale()).SftpDualDropDownload() }
+
+// SftpDualDropDownload says "Drop to download here"
+// in the language of msgs.
+func (msgs Messages) SftpDualDropDownload() string {
+	return Catalog.Format(msgs.locale, "sftpDualDropDownload", nil)
+}
+
+// SftpDualLocalPathPlaceholder says "Local path…"
+// in the language the app shows.
+func SftpDualLocalPathPlaceholder() string { return In(i18n.Locale()).SftpDualLocalPathPlaceholder() }
+
+// SftpDualLocalPathPlaceholder says "Local path…"
+// in the language of msgs.
+func (msgs Messages) SftpDualLocalPathPlaceholder() string {
+	return Catalog.Format(msgs.locale, "sftpDualLocalPathPlaceholder", nil)
+}
+
+// SftpDualSelectedCount says "{n} selected"
+// in the language the app shows.
+func SftpDualSelectedCount(n int) string { return In(i18n.Locale()).SftpDualSelectedCount(n) }
+
+// SftpDualSelectedCount says "{n} selected"
+// in the language of msgs.
+func (msgs Messages) SftpDualSelectedCount(n int) string {
+	return Catalog.Format(msgs.locale, "sftpDualSelectedCount", map[string]any{"n": n})
+}
+
+// SftpDualEditRemote says "Edit File"
+// in the language the app shows.
+func SftpDualEditRemote() string { return In(i18n.Locale()).SftpDualEditRemote() }
+
+// SftpDualEditRemote says "Edit File"
+// in the language of msgs.
+func (msgs Messages) SftpDualEditRemote() string {
+	return Catalog.Format(msgs.locale, "sftpDualEditRemote", nil)
+}
+
+// SftpDualNewFolderPlaceholder says "New folder name…"
+// in the language the app shows.
+func SftpDualNewFolderPlaceholder() string { return In(i18n.Locale()).SftpDualNewFolderPlaceholder() }
+
+// SftpDualNewFolderPlaceholder says "New folder name…"
+// in the language of msgs.
+func (msgs Messages) SftpDualNewFolderPlaceholder() string {
+	return Catalog.Format(msgs.locale, "sftpDualNewFolderPlaceholder", nil)
+}
+
+// SftpDualDownloadedMany says "Downloaded {n} item(s)"
+// in the language the app shows.
+func SftpDualDownloadedMany(n int) string { return In(i18n.Locale()).SftpDualDownloadedMany(n) }
+
+// SftpDualDownloadedMany says "Downloaded {n} item(s)"
+// in the language of msgs.
+func (msgs Messages) SftpDualDownloadedMany(n int) string {
+	return Catalog.Format(msgs.locale, "sftpDualDownloadedMany", map[string]any{"n": n})
+}
+
 // SftpDisconnected says "SSH session is disconnected"
 // in the language the app shows.
 func SftpDisconnected() string { return In(i18n.Locale()).SftpDisconnected() }
@@ -7594,6 +7864,300 @@ func SftpDisconnectedDetail() string { return In(i18n.Locale()).SftpDisconnected
 // in the language of msgs.
 func (msgs Messages) SftpDisconnectedDetail() string {
 	return Catalog.Format(msgs.locale, "sftpDisconnectedDetail", nil)
+}
+
+// SshMonitorTab says "Monitor"
+// in the language the app shows.
+func SshMonitorTab() string { return In(i18n.Locale()).SshMonitorTab() }
+
+// SshMonitorTab says "Monitor"
+// in the language of msgs.
+func (msgs Messages) SshMonitorTab() string {
+	return Catalog.Format(msgs.locale, "sshMonitorTab", nil)
+}
+
+// SshMonitorLive says "Live"
+// in the language the app shows.
+func SshMonitorLive() string { return In(i18n.Locale()).SshMonitorLive() }
+
+// SshMonitorLive says "Live"
+// in the language of msgs.
+func (msgs Messages) SshMonitorLive() string {
+	return Catalog.Format(msgs.locale, "sshMonitorLive", nil)
+}
+
+// SshMonitorPaused says "Paused"
+// in the language the app shows.
+func SshMonitorPaused() string { return In(i18n.Locale()).SshMonitorPaused() }
+
+// SshMonitorPaused says "Paused"
+// in the language of msgs.
+func (msgs Messages) SshMonitorPaused() string {
+	return Catalog.Format(msgs.locale, "sshMonitorPaused", nil)
+}
+
+// SshMonitorPause says "Pause updates"
+// in the language the app shows.
+func SshMonitorPause() string { return In(i18n.Locale()).SshMonitorPause() }
+
+// SshMonitorPause says "Pause updates"
+// in the language of msgs.
+func (msgs Messages) SshMonitorPause() string {
+	return Catalog.Format(msgs.locale, "sshMonitorPause", nil)
+}
+
+// SshMonitorResume says "Resume updates"
+// in the language the app shows.
+func SshMonitorResume() string { return In(i18n.Locale()).SshMonitorResume() }
+
+// SshMonitorResume says "Resume updates"
+// in the language of msgs.
+func (msgs Messages) SshMonitorResume() string {
+	return Catalog.Format(msgs.locale, "sshMonitorResume", nil)
+}
+
+// SshMonitorRefresh says "Refresh now"
+// in the language the app shows.
+func SshMonitorRefresh() string { return In(i18n.Locale()).SshMonitorRefresh() }
+
+// SshMonitorRefresh says "Refresh now"
+// in the language of msgs.
+func (msgs Messages) SshMonitorRefresh() string {
+	return Catalog.Format(msgs.locale, "sshMonitorRefresh", nil)
+}
+
+// SshMonitorLoading says "Collecting server metrics…"
+// in the language the app shows.
+func SshMonitorLoading() string { return In(i18n.Locale()).SshMonitorLoading() }
+
+// SshMonitorLoading says "Collecting server metrics…"
+// in the language of msgs.
+func (msgs Messages) SshMonitorLoading() string {
+	return Catalog.Format(msgs.locale, "sshMonitorLoading", nil)
+}
+
+// SshMonitorDisconnectedDetail says "Reconnect the SSH pane to view live CPU, memory, and disk metrics."
+// in the language the app shows.
+func SshMonitorDisconnectedDetail() string { return In(i18n.Locale()).SshMonitorDisconnectedDetail() }
+
+// SshMonitorDisconnectedDetail says "Reconnect the SSH pane to view live CPU, memory, and disk metrics."
+// in the language of msgs.
+func (msgs Messages) SshMonitorDisconnectedDetail() string {
+	return Catalog.Format(msgs.locale, "sshMonitorDisconnectedDetail", nil)
+}
+
+// SshMonitorUptime says "Uptime"
+// in the language the app shows.
+func SshMonitorUptime() string { return In(i18n.Locale()).SshMonitorUptime() }
+
+// SshMonitorUptime says "Uptime"
+// in the language of msgs.
+func (msgs Messages) SshMonitorUptime() string {
+	return Catalog.Format(msgs.locale, "sshMonitorUptime", nil)
+}
+
+// SshMonitorLoad says "Load (1/5/15m)"
+// in the language the app shows.
+func SshMonitorLoad() string { return In(i18n.Locale()).SshMonitorLoad() }
+
+// SshMonitorLoad says "Load (1/5/15m)"
+// in the language of msgs.
+func (msgs Messages) SshMonitorLoad() string {
+	return Catalog.Format(msgs.locale, "sshMonitorLoad", nil)
+}
+
+// SshMonitorLoadTip says "Load average over 1m / 5m / 15m: {v1} / {v5} / {v15}\nAvg processes running or waiting on CPU & disk I/O"
+// in the language the app shows.
+func SshMonitorLoadTip(v1 string, v5 string, v15 string) string {
+	return In(i18n.Locale()).SshMonitorLoadTip(v1, v5, v15)
+}
+
+// SshMonitorLoadTip says "Load average over 1m / 5m / 15m: {v1} / {v5} / {v15}\nAvg processes running or waiting on CPU & disk I/O"
+// in the language of msgs.
+func (msgs Messages) SshMonitorLoadTip(v1 string, v5 string, v15 string) string {
+	return Catalog.Format(msgs.locale, "sshMonitorLoadTip", map[string]any{"v1": v1, "v5": v5, "v15": v15})
+}
+
+// SshMonitorLoadTipCores says "Load average over 1m / 5m / 15m: {v1} / {v5} / {v15}\n{level} ({pct}% of {cores} cores) — avg processes using or wai…"
+// in the language the app shows.
+func SshMonitorLoadTipCores(pct int, cores int, v1 string, v5 string, v15 string, level string) string {
+	return In(i18n.Locale()).SshMonitorLoadTipCores(pct, cores, v1, v5, v15, level)
+}
+
+// SshMonitorLoadTipCores says "Load average over 1m / 5m / 15m: {v1} / {v5} / {v15}\n{level} ({pct}% of {cores} cores) — avg processes using or wai…"
+// in the language of msgs.
+func (msgs Messages) SshMonitorLoadTipCores(pct int, cores int, v1 string, v5 string, v15 string, level string) string {
+	return Catalog.Format(msgs.locale, "sshMonitorLoadTipCores", map[string]any{"pct": pct, "cores": cores, "v1": v1, "v5": v5, "v15": v15, "level": level})
+}
+
+// SshMonitorLoadLow says "Low load"
+// in the language the app shows.
+func SshMonitorLoadLow() string { return In(i18n.Locale()).SshMonitorLoadLow() }
+
+// SshMonitorLoadLow says "Low load"
+// in the language of msgs.
+func (msgs Messages) SshMonitorLoadLow() string {
+	return Catalog.Format(msgs.locale, "sshMonitorLoadLow", nil)
+}
+
+// SshMonitorLoadModerate says "Moderate load"
+// in the language the app shows.
+func SshMonitorLoadModerate() string { return In(i18n.Locale()).SshMonitorLoadModerate() }
+
+// SshMonitorLoadModerate says "Moderate load"
+// in the language of msgs.
+func (msgs Messages) SshMonitorLoadModerate() string {
+	return Catalog.Format(msgs.locale, "sshMonitorLoadModerate", nil)
+}
+
+// SshMonitorLoadHigh says "High load"
+// in the language the app shows.
+func SshMonitorLoadHigh() string { return In(i18n.Locale()).SshMonitorLoadHigh() }
+
+// SshMonitorLoadHigh says "High load"
+// in the language of msgs.
+func (msgs Messages) SshMonitorLoadHigh() string {
+	return Catalog.Format(msgs.locale, "sshMonitorLoadHigh", nil)
+}
+
+// SshMonitorCpu says "CPU"
+// in the language the app shows.
+func SshMonitorCpu() string { return In(i18n.Locale()).SshMonitorCpu() }
+
+// SshMonitorCpu says "CPU"
+// in the language of msgs.
+func (msgs Messages) SshMonitorCpu() string {
+	return Catalog.Format(msgs.locale, "sshMonitorCpu", nil)
+}
+
+// SshMonitorCores says "{n} vCPU"
+// in the language the app shows.
+func SshMonitorCores(n int) string { return In(i18n.Locale()).SshMonitorCores(n) }
+
+// SshMonitorCores says "{n} vCPU"
+// in the language of msgs.
+func (msgs Messages) SshMonitorCores(n int) string {
+	return Catalog.Format(msgs.locale, "sshMonitorCores", map[string]any{"n": n})
+}
+
+// SshMonitorUser says "User"
+// in the language the app shows.
+func SshMonitorUser() string { return In(i18n.Locale()).SshMonitorUser() }
+
+// SshMonitorUser says "User"
+// in the language of msgs.
+func (msgs Messages) SshMonitorUser() string {
+	return Catalog.Format(msgs.locale, "sshMonitorUser", nil)
+}
+
+// SshMonitorSys says "Sys"
+// in the language the app shows.
+func SshMonitorSys() string { return In(i18n.Locale()).SshMonitorSys() }
+
+// SshMonitorSys says "Sys"
+// in the language of msgs.
+func (msgs Messages) SshMonitorSys() string {
+	return Catalog.Format(msgs.locale, "sshMonitorSys", nil)
+}
+
+// SshMonitorIowait says "I/O"
+// in the language the app shows.
+func SshMonitorIowait() string { return In(i18n.Locale()).SshMonitorIowait() }
+
+// SshMonitorIowait says "I/O"
+// in the language of msgs.
+func (msgs Messages) SshMonitorIowait() string {
+	return Catalog.Format(msgs.locale, "sshMonitorIowait", nil)
+}
+
+// SshMonitorMemory says "Memory"
+// in the language the app shows.
+func SshMonitorMemory() string { return In(i18n.Locale()).SshMonitorMemory() }
+
+// SshMonitorMemory says "Memory"
+// in the language of msgs.
+func (msgs Messages) SshMonitorMemory() string {
+	return Catalog.Format(msgs.locale, "sshMonitorMemory", nil)
+}
+
+// SshMonitorAvail says "Avail"
+// in the language the app shows.
+func SshMonitorAvail() string { return In(i18n.Locale()).SshMonitorAvail() }
+
+// SshMonitorAvail says "Avail"
+// in the language of msgs.
+func (msgs Messages) SshMonitorAvail() string {
+	return Catalog.Format(msgs.locale, "sshMonitorAvail", nil)
+}
+
+// SshMonitorCache says "Cache"
+// in the language the app shows.
+func SshMonitorCache() string { return In(i18n.Locale()).SshMonitorCache() }
+
+// SshMonitorCache says "Cache"
+// in the language of msgs.
+func (msgs Messages) SshMonitorCache() string {
+	return Catalog.Format(msgs.locale, "sshMonitorCache", nil)
+}
+
+// SshMonitorSwap says "Swap"
+// in the language the app shows.
+func SshMonitorSwap() string { return In(i18n.Locale()).SshMonitorSwap() }
+
+// SshMonitorSwap says "Swap"
+// in the language of msgs.
+func (msgs Messages) SshMonitorSwap() string {
+	return Catalog.Format(msgs.locale, "sshMonitorSwap", nil)
+}
+
+// SshMonitorNetwork says "Network"
+// in the language the app shows.
+func SshMonitorNetwork() string { return In(i18n.Locale()).SshMonitorNetwork() }
+
+// SshMonitorNetwork says "Network"
+// in the language of msgs.
+func (msgs Messages) SshMonitorNetwork() string {
+	return Catalog.Format(msgs.locale, "sshMonitorNetwork", nil)
+}
+
+// SshMonitorTotal says "Total"
+// in the language the app shows.
+func SshMonitorTotal() string { return In(i18n.Locale()).SshMonitorTotal() }
+
+// SshMonitorTotal says "Total"
+// in the language of msgs.
+func (msgs Messages) SshMonitorTotal() string {
+	return Catalog.Format(msgs.locale, "sshMonitorTotal", nil)
+}
+
+// SshMonitorDisk says "Disk"
+// in the language the app shows.
+func SshMonitorDisk() string { return In(i18n.Locale()).SshMonitorDisk() }
+
+// SshMonitorDisk says "Disk"
+// in the language of msgs.
+func (msgs Messages) SshMonitorDisk() string {
+	return Catalog.Format(msgs.locale, "sshMonitorDisk", nil)
+}
+
+// SshMonitorProcesses says "Top Processes"
+// in the language the app shows.
+func SshMonitorProcesses() string { return In(i18n.Locale()).SshMonitorProcesses() }
+
+// SshMonitorProcesses says "Top Processes"
+// in the language of msgs.
+func (msgs Messages) SshMonitorProcesses() string {
+	return Catalog.Format(msgs.locale, "sshMonitorProcesses", nil)
+}
+
+// SshMonitorRetry says "Retry"
+// in the language the app shows.
+func SshMonitorRetry() string { return In(i18n.Locale()).SshMonitorRetry() }
+
+// SshMonitorRetry says "Retry"
+// in the language of msgs.
+func (msgs Messages) SshMonitorRetry() string {
+	return Catalog.Format(msgs.locale, "sshMonitorRetry", nil)
 }
 
 // PaletteSshServers says "SSH Servers"

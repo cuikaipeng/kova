@@ -830,6 +830,14 @@ func (a *App) sessionMenu(m *ui.Menu, s *proto.Session) {
 			a.selectSession(id)
 			a.showTab(sideFiles)
 		}
+		if a.menuShortcut(m.Item(locales.SftpDualOpen()), "sftpDual.toggle").Chosen() {
+			a.selectSession(id)
+			a.openSFTPDual(a.session(id))
+		}
+		if m.Item(locales.SshOpenMonitor()).Chosen() {
+			a.selectSession(id)
+			a.showTab(sideMonitor)
+		}
 		target := fp.SSH.Host
 		if fp.SSH.User != "" {
 			target = fp.SSH.User + "@" + target
@@ -1099,6 +1107,10 @@ func (a *App) card(c *ui.Context, pal *palette, bar ui.TitleBar, shown float32) 
 		h = a.hostOf(s.ID)
 	}
 	if s := a.workSession(); s != nil {
+		if a.isSFTPDualOpen(s) {
+			a.sftpDualCard(c, pal, bar, shown, s)
+			return
+		}
 		v := a.viewOf(s)
 		if v == nil {
 			a.panes(c, pal, bar, shown, s, true)

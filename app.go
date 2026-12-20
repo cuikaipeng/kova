@@ -190,6 +190,7 @@ type App struct {
 	sshSecrets  secret.Store      // optional override in tests
 	sshQuick    sshQuickState     // Quick Connect modal
 	sshPrompted map[string]string // paneID -> last prompted known_hosts keyLine
+	sftpDual    sftpDualState     // Dual-Pane SFTP (Local <-> Remote) view state
 }
 
 // confirmation is a question the app asks before something it cannot undo.
@@ -345,6 +346,10 @@ func (a *App) event(h *host, cl *client.Client, m proto.Message) {
 			title = h.name + ": " + title
 		}
 		a.showNotification(n.Session, title, n.Body)
+	case "sftp.progress":
+		if m.SFTPProgress != nil {
+			a.handleSFTPProgress(*m.SFTPProgress)
+		}
 	}
 }
 

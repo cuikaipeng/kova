@@ -113,6 +113,10 @@ func (a *App) run(id string, args map[string]string) {
 		a.toggleSide(sideChanges)
 	case "files.toggle":
 		a.toggleSide(sideFiles)
+	case "monitor.toggle":
+		a.toggleSide(sideMonitor)
+	case "sftpDual.toggle":
+		a.toggleSFTPDual()
 	case "rightSidebar.toggle":
 		a.toggleRight()
 	case "text.bigger":
@@ -245,6 +249,8 @@ var actionTitles = map[string]func() string{
 	"sidebar.toggle":      locales.ActionToggleSidebar,
 	"changes.toggle":      locales.ActionToggleChanges,
 	"files.toggle":        locales.ActionToggleFiles,
+	"monitor.toggle":      locales.ActionToggleMonitor,
+	"sftpDual.toggle":     locales.ActionToggleSftpDual,
 	"rightSidebar.toggle": locales.ActionToggleRightSidebar,
 	"text.bigger":         locales.ActionBigger,
 	"text.smaller":        locales.ActionSmaller,
@@ -301,7 +307,7 @@ func (a *App) menu() *mygo.Menu {
 			{Label: locales.MenuQuit(), Accelerator: quitKeys, ToolTip: locales.MenuQuitTip(), Click: func(*mygo.MenuItem, *mygo.Window) { a.quit() }},
 			a.item("app.quitAll")}}
 	}
-	view := append(a.items("View", []string{"sidebar.toggle", "rightSidebar.toggle", "changes.toggle", "files.toggle"}, []string{"text.bigger", "text.smaller", "text.reset"}, []string{"theme.toggle"}, []string{quickAction}),
+	view := append(a.items("View", []string{"sidebar.toggle", "rightSidebar.toggle", "changes.toggle", "files.toggle", "monitor.toggle", "sftpDual.toggle"}, []string{"text.bigger", "text.smaller", "text.reset"}, []string{"theme.toggle"}, []string{quickAction}),
 		mygo.Separator(), &mygo.MenuItem{Role: mygo.RoleToggleFullScreen}, &mygo.MenuItem{Role: mygo.RoleToggleDevTools})
 	return mygo.NewMenu([]*mygo.MenuItem{
 		kero,
@@ -409,7 +415,7 @@ func (a *App) fromMay(id string, args map[string]string) bool {
 	case id == "session.new" || id == "session.newHome":
 		p := args["project"]
 		return p == "" || a.hostOf(p) == h
-	case strings.HasPrefix(id, "pane.") || id == "changes.toggle" || id == "files.toggle" || id == "rightSidebar.toggle":
+	case strings.HasPrefix(id, "pane.") || id == "changes.toggle" || id == "files.toggle" || id == "monitor.toggle" || id == "sftpDual.toggle" || id == "rightSidebar.toggle":
 		return a.session(a.selected) != nil && a.selectedHost() == h
 	case id == quickAction:
 		return false // this machine's screen is no other's to drop on

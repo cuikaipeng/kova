@@ -29,6 +29,7 @@ import (
 const (
 	sideChanges = "changes"
 	sideFiles   = "files"
+	sideMonitor = "monitor"
 )
 
 const (
@@ -55,6 +56,7 @@ type sideState struct {
 	focused bool    // the viewer has the keyboard: its Escape, its find
 	changes changesState
 	files   filesState
+	monitor monitorState
 	// views are what the viewer shows, by session; backup what the app
 	// keeps of them and of their edits not saved as it quits (backup.go).
 	views  map[string]*sideView
@@ -142,10 +144,25 @@ func (a *App) sideTab() string {
 	if tab == "" {
 		tab = a.prefs.SideTab
 	}
-	if tab != sideFiles {
+	if tab != sideFiles && tab != sideMonitor {
 		tab = sideChanges
 	}
 	return tab
+}
+
+// effectiveSideTab resolves the visible right-sidebar tab for a local or SSH pane.
+func (a *App) effectiveSideTab(sshPane bool) string {
+	tab := a.sideTab()
+	if sshPane {
+		if tab == sideMonitor {
+			return sideMonitor
+		}
+		return sideFiles
+	}
+	if tab == sideFiles {
+		return sideFiles
+	}
+	return sideChanges
 }
 
 // showTab shows a tab of the sidebar.
@@ -159,8 +176,12 @@ func (a *App) showTab(tab string) {
 // what the tab opened in it.
 func (a *App) toggleSide(tab string) {
 	s := a.session(a.selected)
+	sshPane := s != nil && a.isSSHPane(a.focusOf(s))
+	if tab == sideMonitor && !sshPane {
+		return
+	}
 	shownTab := a.prefs.Side
-	if s != nil && a.isSSHPane(a.focusOf(s)) && shownTab != "" {
+	if sshPane && shownTab != "" && shownTab != sideMonitor {
 		shownTab = sideFiles
 	}
 	if shownTab == tab && a.rightShown() {
@@ -172,7 +193,7 @@ func (a *App) toggleSide(tab string) {
 	} else {
 		a.prefs.Side, a.prefs.SideTab = tab, tab
 		a.side.forced = a.side.crowded
-		if tab == sideChanges && s != nil {
+		if tab == sideChanges && s != nil && !sshPane {
 			a.openView(s, sideChanges, nil)
 			// A program asking through kero do leaves the user's keyboard be.
 			if a.from == nil {
@@ -298,10 +319,7 @@ func (a *App) rightHandle(c *ui.Context, right float32) {
 // title bar as the left sidebar's, then the tab's view.
 func (a *App) rightSidebar(c *ui.Context, pal *palette, s *proto.Session) {
 	sshPane := s != nil && a.isSSHPane(a.focusOf(s))
-	tab := a.sideTab()
-	if sshPane {
-		tab = sideFiles
-	}
+	tab := a.effectiveSideTab(sshPane)
 	// The bar's tabs and button slide in from the window's edge with the
 	// sidebar, under the window controls, which stay in the window's
 	// corner (mainControls): they show up to the controls, not under them.
@@ -316,6 +334,7 @@ func (a *App) rightSidebar(c *ui.Context, pal *palette, s *proto.Session) {
 			ui.Row(c.Key("tabs")).Width(w).Shrink(0).AlignItems(ui.Center).Padding(0, 0, 0, 10).Gap(2).Children(func() {
 				if sshPane {
 					a.tabButton(c, pal, sideFiles, locales.SftpTab(), tab)
+					a.tabButton(c, pal, sideMonitor, locales.SshMonitorTab(), tab)
 				} else {
 					a.tabButton(c, pal, sideChanges, locales.SideChanges(), tab)
 					a.tabButton(c, pal, sideFiles, locales.SideFiles(), tab)
@@ -326,9 +345,12 @@ func (a *App) rightSidebar(c *ui.Context, pal *palette, s *proto.Session) {
 		})
 	})
 	ui.Column(c.Key("tab-" + tab)).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
-		if tab == sideFiles {
+		switch tab {
+		case sideFiles:
 			a.filesSide(c, pal, s)
-		} else {
+		case sideMonitor:
+			a.monitorSide(c, pal, s)
+		default:
 			a.changesSide(c, pal, s)
 		}
 	})

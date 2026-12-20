@@ -4,6 +4,7 @@ import (
 	"hash/fnv"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 
@@ -147,6 +148,10 @@ func (a *App) reconnectSSHPane(paneID string, trustKeys []string) {
 	}
 	if a.sshPrompted != nil {
 		delete(a.sshPrompted, paneID)
+	}
+	if mp := a.side.monitor.panes[paneID]; mp != nil {
+		mp.err = ""
+		mp.fetched = time.Time{}
 	}
 	go func() {
 		err := cl.Call("ssh.reconnect", proto.SSHReconnectParams{ID: paneID, TrustHostKeys: trustKeys}, nil)

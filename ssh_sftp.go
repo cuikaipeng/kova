@@ -1,18 +1,38 @@
 package main
 
 import (
+	"fmt"
+	"math"
 	"os"
 	"path"
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
+	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
 
 	"kero/internal/proto"
 
 	"kero/locales"
 )
+
+// sftpTransfer tracks live progress for an in-flight SFTP upload or download.
+type sftpTransfer struct {
+	id          string
+	pane        string
+	direction   string // "upload" or "download"
+	label       string
+	currentFile string
+	filesDone   int
+	filesTotal  int
+	bytesDone   int64
+	bytesTotal  int64
+	speedBps    float64
+	canceling   bool
+}
 
 // paneByID returns a live pane across all sessions, or nil.
 func (a *App) paneByID(id string) *proto.Pane {
@@ -169,29 +189,257 @@ func (a *App) sftpDropInto(p *proto.Pane, remoteDir string, localFiles []string)
 	}
 }
 
+var sftpXferSeq atomic.Int64
+
+func nextSFTPTransferID() string {
+	return fmt.Sprintf("xfer-%d-%d", time.Now().UnixMilli(), sftpXferSeq.Add(1))
+}
+
+func (a *App) startSFTPTransfer(id, paneID, direction, label string) *sftpTransfer {
+	if id == "" {
+		id = nextSFTPTransferID()
+	}
+	if existing := a.findSFTPTransfer(id); existing != nil {
+		return existing
+	}
+	tr := &sftpTransfer{
+		id:        id,
+		pane:      paneID,
+		direction: direction,
+		label:     label,
+	}
+	a.side.files.sftpTransfers = append(a.side.files.sftpTransfers, tr)
+	return tr
+}
+
+func (a *App) findSFTPTransfer(id string) *sftpTransfer {
+	for _, tr := range a.side.files.sftpTransfers {
+		if tr.id == id {
+			return tr
+		}
+	}
+	return nil
+}
+
+func (a *App) removeSFTPTransfer(id string) {
+	a.side.files.sftpTransfers = slices.DeleteFunc(a.side.files.sftpTransfers, func(tr *sftpTransfer) bool {
+		return tr.id == id
+	})
+}
+
+func (a *App) handleSFTPProgress(ev proto.SFTPProgress) {
+	if ev.ID == "" {
+		return
+	}
+	if ev.Done {
+		a.removeSFTPTransfer(ev.ID)
+		return
+	}
+	tr := a.findSFTPTransfer(ev.ID)
+	if tr == nil {
+		tr = &sftpTransfer{
+			id:        ev.ID,
+			pane:      ev.Pane,
+			direction: ev.Direction,
+			label:     ev.Label,
+		}
+		a.side.files.sftpTransfers = append(a.side.files.sftpTransfers, tr)
+	}
+	if ev.Label != "" {
+		tr.label = ev.Label
+	}
+	tr.currentFile = ev.CurrentFile
+	tr.filesDone = ev.FilesDone
+	tr.filesTotal = ev.FilesTotal
+	tr.bytesDone = ev.BytesDone
+	tr.bytesTotal = ev.BytesTotal
+	tr.speedBps = ev.SpeedBps
+}
+
+func (a *App) cancelSFTPTransfer(id string) {
+	tr := a.findSFTPTransfer(id)
+	if tr == nil || tr.canceling {
+		return
+	}
+	tr.canceling = true
+	if cl := a.local().cl; cl != nil {
+		cl.Go("sftp.cancel", proto.SFTPCancelParams{ID: id}, nil)
+	}
+}
+
+func (a *App) sftpTransfersView(c *ui.Context, pal *palette, paneID string) {
+	var shown []*sftpTransfer
+	for _, tr := range a.side.files.sftpTransfers {
+		if tr.pane == paneID {
+			shown = append(shown, tr)
+		}
+	}
+	if len(shown) == 0 {
+		return
+	}
+	border := pal.cardBorder
+	if pal.dark {
+		border = pal.edge
+	}
+	ui.Column(c.Key("sftp-transfers")).Gap(6).Padding(4, 0, 2, 0).AlignItems(ui.Stretch).Children(func() {
+		for _, tr := range shown {
+			id := tr.id
+			col := pal.accent
+			dirIcon := uploadIcon
+			if tr.direction == "download" {
+				col = metricColor("teal", pal)
+				dirIcon = downloadIcon
+			}
+			pct, hasPct := transferPercent(tr)
+			ui.Column(c.Key("xfer-"+id)).Padding(8, 10).Gap(5).Radius(9).Background(pal.card).Border(1, border).Children(func() {
+				// Row 1: direction icon, title, percentage/spinner, cancel button.
+				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+					ui.Icon(c, dirIcon).Size(13, 13).TextColor(col).Shrink(0)
+					titleTip := tr.label
+					if tr.currentFile != "" && tr.currentFile != tr.label {
+						titleTip = tr.label + "\n" + tr.currentFile
+					}
+					ui.Text(c, tr.label).FontSize(11.5).FontWeight(600).TextColor(pal.text).SingleLine().Ellipsis("…").Grow(1).MinWidth(0).Tooltip(titleTip)
+					if tr.canceling {
+						ui.Spinner(c).Size(10, 10)
+					} else if hasPct {
+						ui.Text(c, fmt.Sprintf("%.0f%%", pct)).Font("monospace").FontSize(11).FontWeight(600).TextColor(col).SingleLine().Shrink(0)
+					} else {
+						ui.Spinner(c).Size(10, 10)
+					}
+					cancelBtn := ui.ButtonBase(c.Key("cancel")).Size(18, 18).Radius(5).Center().TextColor(pal.textMuted).
+						Label(locales.SftpCancelTransfer()).Tooltip(locales.SftpCancelTransfer()).Disabled(tr.canceling)
+					if cancelBtn.Hovered() {
+						cancelBtn.Background(pal.rowHover).TextColor(pal.text)
+					}
+					cancelBtn.Children(func() { ui.Icon(c, closeIcon).Size(11, 11) })
+					if cancelBtn.Clicked() {
+						a.cancelSFTPTransfer(id)
+					}
+				})
+
+				// Row 2: progress bar.
+				progressBar(c, "bar", 4.5, pct, col, pal)
+
+				// Row 3: bytes transferred left, speed + ETA right.
+				leftText := locales.SftpPreparing()
+				switch {
+				case tr.canceling:
+					leftText = locales.SftpCanceling()
+				case tr.bytesTotal > 0:
+					leftText = formatPairIEC(uint64(max(tr.bytesDone, 0)), uint64(tr.bytesTotal))
+				case tr.filesTotal > 0:
+					leftText = fmt.Sprintf("%d/%d", tr.filesDone, tr.filesTotal)
+				}
+				rightText := ""
+				if !tr.canceling && tr.speedBps > 0 {
+					rightText = formatRate(tr.speedBps)
+					if eta := transferETA(tr); eta != "" {
+						rightText += " · " + eta
+					}
+				}
+				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+					ui.Text(c, leftText).Font("monospace").FontSize(10.5).TextColor(pal.textMuted).SingleLine().Ellipsis("…").Grow(1).MinWidth(0).Tooltip(leftText)
+					if rightText != "" {
+						ui.Text(c, rightText).Font("monospace").FontSize(10.5).TextColor(pal.textFaint).SingleLine().Shrink(0)
+					}
+				})
+
+				// Row 4: current file and file counter for multi-file folder transfers.
+				showCurrent := tr.currentFile != "" && tr.currentFile != tr.label
+				showCount := tr.filesTotal > 1
+				if showCurrent || showCount {
+					ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+						if showCurrent {
+							ui.Text(c, tr.currentFile).Font("monospace").FontSize(10).TextColor(pal.textFaint).SingleLine().Ellipsis("…").Grow(1).MinWidth(0).Tooltip(tr.currentFile)
+						} else {
+							ui.Spacer(c)
+						}
+						if showCount {
+							ui.Text(c, fmt.Sprintf("%d/%d", tr.filesDone, tr.filesTotal)).Font("monospace").FontSize(10).TextColor(pal.textFaint).SingleLine().Shrink(0)
+						}
+					})
+				}
+			})
+		}
+	})
+}
+
+func transferPercent(tr *sftpTransfer) (float64, bool) {
+	if tr.bytesTotal > 0 {
+		return min(max(float64(tr.bytesDone)/float64(tr.bytesTotal)*100, 0), 100), true
+	}
+	if tr.filesTotal > 0 {
+		return min(max(float64(tr.filesDone)/float64(tr.filesTotal)*100, 0), 100), true
+	}
+	return 0, false
+}
+
+func transferETA(tr *sftpTransfer) string {
+	if tr.speedBps <= 0 || tr.bytesTotal <= tr.bytesDone {
+		return ""
+	}
+	sec := float64(tr.bytesTotal-tr.bytesDone) / tr.speedBps
+	if math.IsNaN(sec) || math.IsInf(sec, 0) || sec < 1 {
+		return ""
+	}
+	s := int64(math.Ceil(sec))
+	switch {
+	case s >= 3600:
+		return fmt.Sprintf("%dh%dm", s/3600, (s%3600)/60)
+	case s >= 60:
+		return fmt.Sprintf("%dm%ds", s/60, s%60)
+	default:
+		return fmt.Sprintf("%ds", s)
+	}
+}
+
+func sftpUploadLabel(localFiles []string) string {
+	if len(localFiles) == 0 {
+		return locales.SftpUploading()
+	}
+	if len(localFiles) == 1 {
+		return filepath.Base(localFiles[0])
+	}
+	return fmt.Sprintf("%s (+%d)", filepath.Base(localFiles[0]), len(localFiles)-1)
+}
+
 // sftpUploadFiles streams localFiles into remoteDir via kerod's sftp.upload RPC.
 func (a *App) sftpUploadFiles(paneID, remoteDir string, localFiles []string, overwrite bool) {
 	cl := a.local().cl
 	if cl == nil || len(localFiles) == 0 {
 		return
 	}
-	a.side.files.sftpBusy = locales.SftpUploading()
+	xferID := nextSFTPTransferID()
+	a.startSFTPTransfer(xferID, paneID, "upload", sftpUploadLabel(localFiles))
 	files := slices.Clone(localFiles)
 	go func() {
 		var res proto.SFTPTransferResult
 		err := cl.Call("sftp.upload", proto.SFTPUploadParams{
+			TransferID: xferID,
 			Pane:       paneID,
 			LocalPaths: files,
 			RemoteDir:  remoteDir,
 			Overwrite:  overwrite,
 		}, &res)
 		a.update(func() {
-			a.side.files.sftpBusy = ""
+			wasCanceled := false
+			if cur := a.findSFTPTransfer(xferID); cur != nil {
+				wasCanceled = cur.canceling
+			}
+			a.removeSFTPTransfer(xferID)
 			if err != nil {
+				if wasCanceled || strings.Contains(err.Error(), "transfer canceled") {
+					a.side.files.gen++
+					a.refreshSFTPDualRemote(paneID)
+					a.toast(locales.SftpTransferCanceled())
+					return
+				}
 				a.toast(locales.SftpUploadFailed(err.Error()))
 				return
 			}
 			a.side.files.gen++
+			a.refreshSFTPDualRemote(paneID)
 			if p := a.paneByID(paneID); p != nil {
 				if a.side.files.open == nil {
 					a.side.files.open = map[string]bool{}
@@ -243,19 +491,33 @@ func (a *App) sftpDownloadEntry(paneID string, it fileItem) {
 			dst = p
 		}
 
-		a.update(func() { a.side.files.sftpBusy = locales.SftpDownloading() })
+		xferID := nextSFTPTransferID()
+		a.update(func() {
+			a.startSFTPTransfer(xferID, paneID, "download", it.Name)
+		})
+
 		var res proto.SFTPTransferResult
 		err := cl.Call("sftp.download", proto.SFTPDownloadParams{
+			TransferID: xferID,
 			Pane:       paneID,
 			RemotePath: it.path,
 			LocalPath:  dst,
 		}, &res)
 		a.update(func() {
-			a.side.files.sftpBusy = ""
+			wasCanceled := false
+			if cur := a.findSFTPTransfer(xferID); cur != nil {
+				wasCanceled = cur.canceling
+			}
+			a.removeSFTPTransfer(xferID)
 			if err != nil {
+				if wasCanceled || strings.Contains(err.Error(), "transfer canceled") {
+					a.toast(locales.SftpTransferCanceled())
+					return
+				}
 				a.toast(locales.SftpDownloadFailed(err.Error()))
 				return
 			}
+			a.refreshSFTPDualLocal()
 			a.toast(locales.SftpDownloaded(it.Name))
 		})
 	}()

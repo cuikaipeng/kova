@@ -62,6 +62,7 @@ type SSHReconnectParams struct {
 // SFTPUploadParams upload local files or directories directly from disk to a
 // remote folder over an SSH pane's multiplexed SFTP session.
 type SFTPUploadParams struct {
+	TransferID string   `json:"transferId,omitempty"`
 	Pane       string   `json:"pane"`
 	LocalPaths []string `json:"localPaths"`
 	RemoteDir  string   `json:"remoteDir"`
@@ -71,13 +72,103 @@ type SFTPUploadParams struct {
 // SFTPDownloadParams download a remote file or directory from an SSH pane's
 // SFTP session directly to LocalPath on the local disk.
 type SFTPDownloadParams struct {
+	TransferID string `json:"transferId,omitempty"`
 	Pane       string `json:"pane"`
 	RemotePath string `json:"remotePath"`
 	LocalPath  string `json:"localPath"`
+}
+
+// SFTPCancelParams cancel an in-flight SFTP upload or download by ID.
+type SFTPCancelParams struct {
+	ID string `json:"id"`
+}
+
+// SFTPProgress reports live byte and file progress for an active or finished
+// SFTP transfer.
+type SFTPProgress struct {
+	ID          string  `json:"id"`
+	Pane        string  `json:"pane"`
+	Direction   string  `json:"direction"` // "upload" or "download"
+	Label       string  `json:"label"`
+	CurrentFile string  `json:"currentFile,omitempty"`
+	FilesDone   int     `json:"filesDone"`
+	FilesTotal  int     `json:"filesTotal"`
+	BytesDone   int64   `json:"bytesDone"`
+	BytesTotal  int64   `json:"bytesTotal"`
+	SpeedBps    float64 `json:"speedBps,omitempty"`
+	Done        bool    `json:"done,omitempty"`
+	Canceled    bool    `json:"canceled,omitempty"`
+	Error       string  `json:"error,omitempty"`
 }
 
 // SFTPTransferResult summarizes a completed upload or download.
 type SFTPTransferResult struct {
 	Files int   `json:"files"`
 	Bytes int64 `json:"bytes"`
+}
+
+// SSHStatsParams request live system metrics over an SSH pane's multiplexed
+// connection.
+type SSHStatsParams struct {
+	Pane string `json:"pane"`
+}
+
+// SSHStats holds a point-in-time snapshot of a remote SSH host's CPU, memory,
+// disk, network, and top process usage.
+type SSHStats struct {
+	Timestamp  int64         `json:"timestamp"`
+	Hostname   string        `json:"hostname,omitempty"`
+	OS         string        `json:"os,omitempty"`
+	Kernel     string        `json:"kernel,omitempty"`
+	Arch       string        `json:"arch,omitempty"`
+	UptimeSec  int64         `json:"uptimeSec,omitempty"`
+	CPUCores   int           `json:"cpuCores,omitempty"`
+	CPUModel   string        `json:"cpuModel,omitempty"`
+	CPUPercent float64       `json:"cpuPercent"`
+	CPUUserPct float64       `json:"cpuUserPct,omitempty"`
+	CPUSysPct  float64       `json:"cpuSysPct,omitempty"`
+	CPUIOWait  float64       `json:"cpuIOWait,omitempty"`
+	Load1      float64       `json:"load1"`
+	Load5      float64       `json:"load5"`
+	Load15     float64       `json:"load15"`
+	MemTotal   uint64        `json:"memTotal"`
+	MemUsed    uint64        `json:"memUsed"`
+	MemAvail   uint64        `json:"memAvail"`
+	MemCached  uint64        `json:"memCached,omitempty"`
+	SwapTotal  uint64        `json:"swapTotal,omitempty"`
+	SwapUsed   uint64        `json:"swapUsed,omitempty"`
+	Disks      []SSHDiskStat `json:"disks,omitempty"`
+	NetRxBytes uint64        `json:"netRxBytes,omitempty"`
+	NetTxBytes uint64        `json:"netTxBytes,omitempty"`
+	NetRxRate  float64       `json:"netRxRate,omitempty"`
+	NetTxRate  float64       `json:"netTxRate,omitempty"`
+	NetIfaces  []SSHNetStat  `json:"netIfaces,omitempty"`
+	TopProcs   []SSHProcStat `json:"topProcs,omitempty"`
+}
+
+// SSHDiskStat describes one mounted remote filesystem's capacity and usage.
+type SSHDiskStat struct {
+	Mount      string  `json:"mount"`
+	Filesystem string  `json:"filesystem,omitempty"`
+	Total      uint64  `json:"total"`
+	Used       uint64  `json:"used"`
+	Avail      uint64  `json:"avail"`
+	UsedPct    float64 `json:"usedPct"`
+}
+
+// SSHNetStat describes one remote network interface's traffic counters and rates.
+type SSHNetStat struct {
+	Name    string  `json:"name"`
+	RxBytes uint64  `json:"rxBytes"`
+	TxBytes uint64  `json:"txBytes"`
+	RxRate  float64 `json:"rxRate,omitempty"`
+	TxRate  float64 `json:"txRate,omitempty"`
+}
+
+// SSHProcStat describes a top remote process by CPU/memory usage.
+type SSHProcStat struct {
+	PID  int     `json:"pid"`
+	Name string  `json:"name"`
+	CPU  float64 `json:"cpu"`
+	Mem  float64 `json:"mem"`
 }

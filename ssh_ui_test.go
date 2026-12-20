@@ -363,3 +363,463 @@ func TestNewSessionSkipsSSHProjectsAndSessions(t *testing.T) {
 		}
 	}
 }
+
+func TestSSHMonitorRightSidebarStates(t *testing.T) {
+	a := testApp(t)
+	sshPane := proto.Pane{
+		ID: "ssh-mon-1", Shell: "ssh", Dir: "/srv/kova-api", Status: proto.Idle, Progress: -1,
+		SSH: &proto.SSHPane{
+			ProfileID: "p1", Name: "prod-api-01", Host: "10.24.0.12", User: "deploy",
+			JumpChain: []string{"US Bastion"}, State: "disconnected", Home: "/home/deploy",
+		},
+	}
+	localPane := proto.Pane{
+		ID: "local-1", Shell: "zsh", Dir: proto.Home(), Status: proto.Idle, Progress: -1,
+	}
+	a.st = proto.State{
+		Projects: []proto.Project{
+			{ID: "proj-local", Name: "Home", Dir: proto.Home()},
+			{ID: "proj-ssh", Name: "SSH · Production", SSH: true},
+		},
+		Sessions: []proto.Session{
+			{ID: "s-local", Project: "proj-local", Name: "shell", Pane: localPane, Panes: []proto.Pane{localPane}, Focus: localPane.ID},
+			{ID: "s-ssh", Project: "proj-ssh", Name: "prod-api-01", Pane: sshPane, Panes: []proto.Pane{sshPane}, Focus: sshPane.ID},
+		},
+	}
+	a.mergeState(a.local(), a.st)
+	a.selected = "s-ssh"
+	a.prefs.Side = sideMonitor
+	a.prefs.SideTab = sideMonitor
+
+	tt := ui.NewTester(a.view, 1280, 760)
+	// 1. Disconnected SSH pane shows reconnect prompt.
+	tt.Frame()
+	if !tt.HasText("Monitor") || !tt.HasText("SFTP") {
+		t.Fatal("expected both SFTP and Monitor tabs on SSH right sidebar")
+	}
+
+	// 2. Connecting state.
+	a.st.Sessions[1].Panes[0].SSH.State = "connecting"
+	a.st.Sessions[1].Pane.SSH.State = "connecting"
+	tt.Frame()
+
+	// 3. Connected loading state (no stats yet).
+	a.st.Sessions[1].Panes[0].SSH.State = "connected"
+	a.st.Sessions[1].Pane.SSH.State = "connected"
+	tt.Frame()
+
+	// 4. Populated stats with history across light and dark themes.
+	mp := a.monitorPaneState(sshPane.ID)
+	mp.fetched = time.Now()
+	mp.stats = &proto.SSHStats{
+		Timestamp:  time.Now().UnixMilli(),
+		Hostname:   "prod-api-01",
+		OS:         "Ubuntu 24.04.2 LTS",
+		Kernel:     "Linux 6.8.0-52-generic",
+		Arch:       "x86_64",
+		UptimeSec:  1232520,
+		CPUCores:   4,
+		CPUPercent: 34.6,
+		CPUUserPct: 24.1,
+		CPUSysPct:  8.5,
+		CPUIOWait:  2.0,
+		Load1:      0.42,
+		Load5:      0.38,
+		Load15:     0.35,
+		MemTotal:   16 << 30,
+		MemUsed:    5400 << 20,
+		MemAvail:   10984 << 20,
+		MemCached:  3200 << 20,
+		SwapTotal:  4 << 30,
+		SwapUsed:   256 << 20,
+		NetRxBytes: 42 << 30,
+		NetTxBytes: 18 << 30,
+		NetRxRate:  1.4 * 1024 * 1024,
+		NetTxRate:  380 * 1024,
+		Disks: []proto.SSHDiskStat{
+			{Mount: "/", Filesystem: "/dev/nvme0n1p1", Total: 100 << 30, Used: 48 << 30, Avail: 52 << 30, UsedPct: 48},
+			{Mount: "/srv", Filesystem: "/dev/nvme1n1", Total: 200 << 30, Used: 70 << 30, Avail: 130 << 30, UsedPct: 35},
+		},
+		TopProcs: []proto.SSHProcStat{
+			{PID: 1234, Name: "kova-api", CPU: 18.4, Mem: 4.2},
+			{PID: 2345, Name: "postgres", CPU: 6.1, Mem: 8.5},
+		},
+	}
+	mp.cpuHist = []float32{22, 26, 31, 29, 38, 35, 34.6}
+	mp.rxHist = []float32{400e3, 820e3, 1.1e6, 950e3, 1.4e6}
+	mp.txHist = []float32{120e3, 240e3, 310e3, 290e3, 380e3}
+	tt.Frame()
+	if !tt.HasText("prod-api-01") || !tt.HasText("34.6%") || !tt.HasText("kova-api") {
+		t.Fatal("expected populated monitor metrics in UI")
+	}
+	shot(t, tt, "ssh-monitor-light")
+
+	// Render dark mode with populated stats as well.
+	tt.SetDark(true)
+	tt.Frame()
+	tt.Advance(time.Second)
+	tt.Frame()
+	shot(t, tt, "ssh-monitor-dark")
+	tt.SetDark(false)
+	tt.Frame()
+
+	// Pause and resume, plus error banner while retaining last known stats.
+	mp.paused = true
+	mp.err = "temporary timeout"
+	tt.Frame()
+	mp.paused = false
+	mp.err = ""
+	tt.Frame()
+
+	// Switching to a local session falls back safely to Changes (never shows SSH Monitor).
+	a.selected = "s-local"
+	tt.Frame()
+	if tt.HasText("Top Processes") || !tt.HasText("Changes") {
+		t.Fatal("local session should show Changes tab instead of SSH Monitor")
+	}
+
+	// monitor.toggle on SSH pane toggles sidebar closed and re-opens on Monitor.
+	a.selected = "s-ssh"
+	tt.Frame()
+	a.run("monitor.toggle", nil)
+	if a.prefs.Side != "" {
+		t.Fatalf("monitor.toggle should hide sidebar when already on Monitor, got Side=%q", a.prefs.Side)
+	}
+	tt.Frame()
+	a.run("monitor.toggle", nil)
+	if a.prefs.Side != sideMonitor {
+		t.Fatalf("monitor.toggle should re-open Monitor tab, got Side=%q", a.prefs.Side)
+	}
+	tt.Frame()
+}
+
+func TestSFTPTransferProgressCardsUI(t *testing.T) {
+	a := testApp(t)
+	sshPane := proto.Pane{
+		ID: "ssh-xfer-1", Shell: "ssh", Dir: "/srv/kova-api", Status: proto.Idle, Progress: -1,
+		SSH: &proto.SSHPane{
+			ProfileID: "p1", Name: "prod-api-01", Host: "10.24.0.12", User: "deploy",
+			JumpChain: []string{"US Bastion"}, State: "connected", Home: "/home/deploy",
+		},
+	}
+	a.st = proto.State{
+		Projects: []proto.Project{{ID: "proj-ssh", Name: "SSH · Production", SSH: true}},
+		Sessions: []proto.Session{{
+			ID: "s-ssh", Project: "proj-ssh", Name: "prod-api-01",
+			Pane: sshPane, Panes: []proto.Pane{sshPane}, Focus: sshPane.ID,
+		}},
+	}
+	a.mergeState(a.local(), a.st)
+	a.selected = "s-ssh"
+	a.prefs.Side = sideFiles
+	a.prefs.SideTab = sideFiles
+	p := &a.st.Sessions[0].Panes[0]
+	a.side.files.dirs = map[string]*dirList{
+		filesKeyFor(a.local(), p, "/srv/kova-api"): {
+			entries: []proto.FSEntry{
+				{Name: "config", Dir: true},
+				{Name: "docker-compose.yml", Dir: false, Size: 1024},
+				{Name: "nginx.conf", Dir: false, Size: 640},
+			},
+			gen:     1,
+			fetched: time.Now(),
+		},
+	}
+	a.side.files.gen = 1
+	a.side.files.showed = true
+
+	a.handleSFTPProgress(proto.SFTPProgress{
+		ID:          "xfer-up-1",
+		Pane:        sshPane.ID,
+		Direction:   "upload",
+		Label:       "release-bundle",
+		CurrentFile: "release-bundle/assets/app.wasm",
+		FilesDone:   4,
+		FilesTotal:  12,
+		BytesDone:   6400 << 10,
+		BytesTotal:  10240 << 10,
+		SpeedBps:    2.8 * 1024 * 1024,
+	})
+	a.handleSFTPProgress(proto.SFTPProgress{
+		ID:          "xfer-dl-1",
+		Pane:        sshPane.ID,
+		Direction:   "download",
+		Label:       "backup-2026-12.sql.gz",
+		CurrentFile: "backup-2026-12.sql.gz",
+		FilesDone:   0,
+		FilesTotal:  1,
+		BytesDone:   48 << 20,
+		BytesTotal:  128 << 20,
+		SpeedBps:    14.6 * 1024 * 1024,
+	})
+
+	tt := ui.NewTester(a.view, 1280, 760)
+	tt.Frame()
+	if !tt.HasText("release-bundle") || !tt.HasText("62%") || !tt.HasText("backup-2026-12.sql.gz") || !tt.HasText("38%") {
+		t.Fatal("expected upload and download progress cards in SFTP panel")
+	}
+	shot(t, tt, "sftp-transfers-light")
+
+	tt.SetDark(true)
+	tt.Frame()
+	tt.Advance(time.Second)
+	tt.Frame()
+	shot(t, tt, "sftp-transfers-dark")
+	tt.SetDark(false)
+	tt.Frame()
+
+	// Cancel marks transfer canceling; Done removes it cleanly.
+	a.cancelSFTPTransfer("xfer-up-1")
+	tt.Frame()
+	if !tt.HasText("Canceling…") {
+		t.Fatal("expected Canceling… label after cancelSFTPTransfer")
+	}
+	a.handleSFTPProgress(proto.SFTPProgress{ID: "xfer-up-1", Pane: sshPane.ID, Done: true, Canceled: true})
+	a.handleSFTPProgress(proto.SFTPProgress{ID: "xfer-dl-1", Pane: sshPane.ID, Done: true})
+	tt.Frame()
+	if len(a.side.files.sftpTransfers) != 0 {
+		t.Fatalf("expected all transfers cleared after Done events, got %d", len(a.side.files.sftpTransfers))
+	}
+}
+
+func TestSFTPDualPaneUIAndInteractions(t *testing.T) {
+	// 1. Multi-select helpers: plain click, Cmd toggle, Shift range.
+	sample := []proto.FSEntry{
+		{Name: "assets", Dir: true},
+		{Name: "app.go"},
+		{Name: "config.toml"},
+		{Name: "README.md"},
+	}
+	sel, anchor := dualApplyClick(sample, nil, 0, 1, 0)
+	if len(sel) != 1 || !sel["app.go"] || anchor != 1 {
+		t.Fatalf("plain click got sel=%v anchor=%d", sel, anchor)
+	}
+	sel, anchor = dualApplyClick(sample, sel, anchor, 3, ui.Cmd)
+	if len(sel) != 2 || !sel["app.go"] || !sel["README.md"] || anchor != 3 {
+		t.Fatalf("cmd toggle add got sel=%v anchor=%d", sel, anchor)
+	}
+	sel, anchor = dualApplyClick(sample, sel, anchor, 1, ui.Cmd)
+	if len(sel) != 1 || !sel["README.md"] || anchor != 1 {
+		t.Fatalf("cmd toggle remove got sel=%v anchor=%d", sel, anchor)
+	}
+	sel, _ = dualApplyClick(sample, sel, 1, 3, ui.Shift)
+	if len(sel) != 3 || !sel["app.go"] || !sel["config.toml"] || !sel["README.md"] {
+		t.Fatalf("shift range got sel=%v", sel)
+	}
+	gotPaths := dualSelectedPaths(sample, sel, func(n string) string { return "/srv/" + n })
+	if len(gotPaths) != 3 || gotPaths[0] != "/srv/app.go" || gotPaths[2] != "/srv/README.md" {
+		t.Fatalf("dualSelectedPaths got %v", gotPaths)
+	}
+
+	// 2. Local directory reader: dirs first, hidden filtering.
+	localDir := t.TempDir()
+	if err := os.Mkdir(filepath.Join(localDir, "releases"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(localDir, ".git"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(localDir, "deploy.sh"), []byte("#!/bin/sh\necho hi\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(localDir, ".env.local"), []byte("KEY=1\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(localDir, "kova-linux-amd64.tar.gz"), make([]byte, 4096), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	entries, err := readLocalDirEntries(localDir, false)
+	if err != nil {
+		t.Fatalf("readLocalDirEntries(hidden=false): %v", err)
+	}
+	if len(entries) != 3 || !entries[0].Dir || entries[0].Name != "releases" || entries[1].Name != "deploy.sh" {
+		t.Fatalf("unexpected non-hidden entries: %+v", entries)
+	}
+	allEntries, err := readLocalDirEntries(localDir, true)
+	if err != nil {
+		t.Fatalf("readLocalDirEntries(hidden=true): %v", err)
+	}
+	if len(allEntries) != 5 || allEntries[0].Name != ".git" {
+		t.Fatalf("unexpected all entries: %+v", allEntries)
+	}
+
+	// 3. Full Dual-Pane SFTP UI + toggle + conflict confirmation.
+	a := testApp(t)
+	sshPane := proto.Pane{
+		ID: "ssh-dual-1", Shell: "ssh", Dir: "/srv/kova-api", Status: proto.Idle, Progress: -1,
+		SSH: &proto.SSHPane{
+			ProfileID: "p1", Name: "prod-api-01", Host: "10.24.0.12", User: "deploy",
+			State: "connected", Home: "/home/deploy",
+		},
+	}
+	a.st = proto.State{
+		Projects: []proto.Project{{ID: "proj-ssh", Name: "SSH · Production", SSH: true}},
+		Sessions: []proto.Session{{
+			ID: "s-ssh", Project: "proj-ssh", Name: "prod-api-01",
+			Pane: sshPane, Panes: []proto.Pane{sshPane}, Focus: sshPane.ID,
+		}},
+	}
+	a.mergeState(a.local(), a.st)
+	a.selected = "s-ssh"
+	a.prefs.Side = sideFiles
+	a.prefs.SideTab = sideFiles
+
+	// Toggling Dual-Pane SFTP from SFTP right sidebar expands Dual-Pane and auto-hides SFTP sidebar.
+	a.run("sftpDual.toggle", nil)
+	if !a.isSFTPDualOpen(&a.st.Sessions[0]) {
+		t.Fatal("expected sftpDual.toggle to open Dual-Pane SFTP")
+	}
+	if a.prefs.Side != "" {
+		t.Fatalf("expected SFTP right sidebar to auto-collapse when Dual-Pane opens, got Side=%q", a.prefs.Side)
+	}
+
+	// Pre-populate deterministic local & remote directory listings so no background I/O races rendering.
+	nowMs := time.Now().UnixMilli()
+	a.sftpDual.localDir = localDir
+	a.sftpDual.localEdit = "~/workspace/kova"
+	a.sftpDual.localEditKey = localDir
+	a.sftpDual.localLoadedDir = localDir
+	a.sftpDual.localLoadedGen = a.sftpDual.localGen
+	a.sftpDual.localLoadedHid = a.sftpDual.showHidden
+	a.sftpDual.localEntries = []proto.FSEntry{
+		{Name: "releases", Dir: true, ModTime: nowMs - 3600_000},
+		{Name: "configs", Dir: true, ModTime: nowMs - 86400_000},
+		{Name: "deploy.sh", Size: 2140, ModTime: nowMs - 600_000},
+		{Name: "kova-linux-amd64.tar.gz", Size: 24 << 20, ModTime: nowMs - 120_000},
+		{Name: "docker-compose.prod.yml", Size: 4820, ModTime: nowMs - 7200_000},
+	}
+	a.sftpDual.localSel = map[string]bool{"kova-linux-amd64.tar.gz": true, "deploy.sh": true}
+
+	rem := a.dualRemoteState(sshPane.ID, "/srv/kova-api")
+	rem.dir = "/srv/kova-api"
+	rem.edit = "/srv/kova-api"
+	rem.editKey = "/srv/kova-api"
+	rem.loadedDir = rem.dir
+	rem.loadedGen = rem.gen
+	rem.loadedHid = a.sftpDual.showHidden
+	rem.entries = []proto.FSEntry{
+		{Name: "backups", Dir: true, ModTime: nowMs - 7200_000},
+		{Name: "logs", Dir: true, ModTime: nowMs - 60_000},
+		{Name: "docker-compose.yml", Size: 3120, ModTime: nowMs - 86400_000},
+		{Name: "nginx.conf", Size: 1890, ModTime: nowMs - 43200_000},
+		{Name: "backup-2026-12.sql.gz", Size: 128 << 20, ModTime: nowMs - 1800_000},
+	}
+	rem.sel = map[string]bool{"backup-2026-12.sql.gz": true}
+
+	a.handleSFTPProgress(proto.SFTPProgress{
+		ID:          "dual-xfer-up-1",
+		Pane:        sshPane.ID,
+		Direction:   "upload",
+		Label:       "kova-linux-amd64.tar.gz",
+		CurrentFile: "kova-linux-amd64.tar.gz",
+		FilesDone:   0,
+		FilesTotal:  1,
+		BytesDone:   15 << 20,
+		BytesTotal:  24 << 20,
+		SpeedBps:    8.4 * 1024 * 1024,
+	})
+
+	tt := ui.NewTester(a.view, 1280, 760)
+	tt.Frame()
+	tt.Advance(time.Second)
+	tt.Frame()
+	if !tt.HasText("Dual-Pane SFTP") || !tt.HasText("kova-linux-amd64.tar.gz") || !tt.HasText("backup-2026-12.sql.gz") || !tt.HasText("Upload →") || !tt.HasText("← Download") {
+		t.Fatal("expected dual-pane SFTP header, local/remote files, and upload/download actions")
+	}
+	shot(t, tt, "sftp-dual-light")
+
+	tt.SetDark(true)
+	tt.Frame()
+	tt.Advance(time.Second)
+	tt.Frame()
+	shot(t, tt, "sftp-dual-dark")
+	tt.SetDark(false)
+	tt.Frame()
+
+	// Conflict confirmation when downloading a remote file that already exists locally.
+	a.sftpDualDownloadInto(sshPane.ID, []string{"/srv/kova-api/deploy.sh"}, localDir)
+	if a.confirm == nil || !a.confirm.open || !strings.Contains(a.confirm.title, "deploy.sh") {
+		t.Fatalf("expected conflict confirmation dialog for deploy.sh, got %+v", a.confirm)
+	}
+	a.confirm = nil
+	tt.Frame()
+
+	// Folder double-click must NOT flash the selection badge / active Upload button.
+	a.sftpDual.localSel = nil
+	a.sftpDual.localActionAt = time.Time{}
+	rem.sel = nil
+	rem.actionAt = time.Time{}
+	tt.Frame()
+	shot(t, tt, "sftp-dual-idle-light")
+	tt.SetDark(true)
+	tt.Frame()
+	shot(t, tt, "sftp-dual-idle-dark")
+	tt.SetDark(false)
+	tt.Frame()
+
+	// Click 1 on folder "releases": row highlights, but "1 selected" badge stays suppressed
+	// during the double-click window.
+	if err := tt.Click("releases"); err != nil {
+		t.Fatalf("click releases: %v", err)
+	}
+	if !a.sftpDual.localSel["releases"] {
+		t.Fatal("expected folder row highlighted immediately on first click")
+	}
+	if tt.HasText("1 selected") {
+		t.Fatal("selection badge should not flash immediately on first click of a folder")
+	}
+	// Click 2 within 120ms completes the double-click and enters releases without ever flashing.
+	tt.Advance(120 * time.Millisecond)
+	if err := tt.Click("releases"); err != nil {
+		t.Fatalf("second click releases: %v", err)
+	}
+	if a.sftpDual.localDir != filepath.Join(localDir, "releases") {
+		t.Fatalf("expected double-click to navigate into releases, got localDir=%q", a.sftpDual.localDir)
+	}
+	if len(a.sftpDual.localSel) != 0 || tt.HasText("1 selected") {
+		t.Fatalf("expected clean selection after double-clicking folder, got sel=%v", a.sftpDual.localSel)
+	}
+
+	// Single-clicking a folder and waiting past the double-click window activates selection cleanly.
+	a.sftpDual.localDir = localDir
+	a.sftpDual.localLoadedDir = localDir
+	a.sftpDual.localLoadedGen = a.sftpDual.localGen
+	a.sftpDual.localEntries = []proto.FSEntry{
+		{Name: "releases", Dir: true, ModTime: nowMs - 3600_000},
+		{Name: "deploy.sh", Size: 2140, ModTime: nowMs - 600_000},
+	}
+	a.sftpDual.localSel = nil
+	a.sftpDual.localActionAt = time.Time{}
+	tt.Advance(time.Second)
+	tt.Frame()
+	if err := tt.Click("releases"); err != nil {
+		t.Fatalf("single click releases: %v", err)
+	}
+	if tt.HasText("1 selected") {
+		t.Fatal("expected 1 selected suppressed before debounce expires")
+	}
+	tt.Advance(dualFolderActionDelay + 20*time.Millisecond)
+	tt.Frame()
+	if !tt.HasText("1 selected") {
+		t.Fatal("expected 1 selected badge after single-click folder debounce elapsed")
+	}
+
+	// Disconnected remote state still renders cleanly alongside the local pane.
+	a.st.Sessions[0].Panes[0].SSH.State = "disconnected"
+	tt.Frame()
+	if !tt.HasText("Reconnect") {
+		t.Fatal("expected Reconnect button in disconnected remote pane")
+	}
+	a.st.Sessions[0].Panes[0].SSH.State = "connected"
+	tt.Frame()
+
+	// Toggling Dual-Pane SFTP closed restores the SFTP right sidebar.
+	a.run("sftpDual.toggle", nil)
+	if a.isSFTPDualOpen(&a.st.Sessions[0]) {
+		t.Fatal("expected sftpDual.toggle to close Dual-Pane SFTP")
+	}
+	if a.prefs.Side != sideFiles {
+		t.Fatalf("expected SFTP right sidebar restored on close, got Side=%q", a.prefs.Side)
+	}
+	tt.Frame()
+}

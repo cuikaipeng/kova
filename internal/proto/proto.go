@@ -74,7 +74,7 @@ type Message struct {
 	Result any    `json:"result,omitempty"`
 	Error  string `json:"error,omitempty"`
 
-	Event string `json:"event,omitempty"` // "state", "select", "action", "notice", "browser"
+	Event string `json:"event,omitempty"` // "state", "select", "action", "notice", "browser", "sftp.progress"
 	State *State `json:"state,omitempty"`
 	// Select asks the app to show a session ("kero focus").
 	Select string `json:"select,omitempty"`
@@ -87,6 +87,8 @@ type Message struct {
 	// Browser asks the app to do something on a browser pane's page
 	// ("kero browser"), which it answers with browser.answer.
 	Browser *BrowserRequest `json:"browser,omitempty"`
+	// SFTPProgress streams live upload/download progress for an SSH pane.
+	SFTPProgress *SFTPProgress `json:"sftpProgress,omitempty"`
 }
 
 // Notice is a desktop notification a program in a session sent.

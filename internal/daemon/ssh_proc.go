@@ -42,6 +42,9 @@ type sshProc struct {
 	// reportedExit is true when sshProc already printed a disconnect/error
 	// notice directly into the terminal stream.
 	reportedExit bool
+
+	statsMu   sync.Mutex
+	statsPrev *sshStatsPrev
 }
 
 func (d *Daemon) loadSSHProfiles() ([]sshprofile.Profile, error) {
@@ -448,6 +451,20 @@ func (p *sshProc) SFTP() (*sftp.Client, error) {
 		return nil, errors.New("SSH session is not connected")
 	}
 	return conn.SFTP()
+}
+
+func (p *sshProc) sshClient() (*ssh.Client, error) {
+	p.mu.Lock()
+	conn := p.conn
+	p.mu.Unlock()
+	if conn == nil {
+		return nil, errors.New("SSH session is not connected")
+	}
+	cl := conn.Client()
+	if cl == nil {
+		return nil, errors.New("SSH session is not connected")
+	}
+	return cl, nil
 }
 
 func (p *sshProc) Close() error {

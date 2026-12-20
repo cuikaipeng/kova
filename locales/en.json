@@ -585,6 +585,8 @@
   "sideClose": "Close",
   "sideFiles": "Files",
   "actionToggleFiles": "Toggle Files",
+  "actionToggleMonitor": "Toggle Server Monitor",
+  "actionToggleSftpDual": "Toggle Dual-Pane SFTP",
   "actionToggleRightSidebar": "Toggle Right Sidebar",
   "actionToggleDarkMode": "Toggle Dark Mode",
   "rightSidebarHide": "Hide Right Sidebar",
@@ -1317,6 +1319,7 @@
   "sshConnecting": "Connecting…",
   "sshDisconnected": "Disconnected",
   "sshOpenSftp": "Open SFTP Files",
+  "sshOpenMonitor": "Server Monitor",
   "sshCopyTarget": "Copy SSH Address",
   "sshSaveFailed": "Couldn't save SSH profiles: {error}",
   "sftpTab": "SFTP",
@@ -1344,7 +1347,91 @@
   "sftpDownloaded": "Downloaded “{name}”",
   "sftpUploadFailed": "Upload failed: {error}",
   "sftpDownloadFailed": "Download failed: {error}",
+  "sftpCancelTransfer": "Cancel transfer",
+  "sftpTransferCanceled": "Transfer canceled",
+  "sftpPreparing": "Preparing…",
+  "sftpCanceling": "Canceling…",
+  "sftpDualTitle": "Dual-Pane SFTP",
+  "sftpDualOpen": "Open Dual-Pane SFTP",
+  "sftpDualBack": "Back to Terminal",
+  "sftpDualLocal": "Local",
+  "sftpDualRemote": "Remote",
+  "sftpDualColName": "Name",
+  "sftpDualColSize": "Size",
+  "sftpDualColModified": "Modified",
+  "sftpDualUploadSel": "Upload",
+  "sftpDualDownloadSel": "Download",
+  "sftpDualShowHidden": "Show hidden files",
+  "sftpDualHideHidden": "Hide hidden files",
+  "sftpDualEmpty": "Empty folder",
+  "sftpDualDropUpload": "Drop to upload here",
+  "sftpDualDropDownload": "Drop to download here",
+  "sftpDualLocalPathPlaceholder": "Local path…",
+  "sftpDualSelectedCount": "{n} selected",
+  "@sftpDualSelectedCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "sftpDualEditRemote": "Edit File",
+  "sftpDualNewFolderPlaceholder": "New folder name…",
+  "sftpDualDownloadedMany": "Downloaded {n} item(s)",
+  "@sftpDualDownloadedMany": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
   "sftpDisconnected": "SSH session is disconnected",
   "sftpDisconnectedDetail": "Reconnect the SSH pane to browse and transfer files.",
+  "sshMonitorTab": "Monitor",
+  "sshMonitorLive": "Live",
+  "sshMonitorPaused": "Paused",
+  "sshMonitorPause": "Pause updates",
+  "sshMonitorResume": "Resume updates",
+  "sshMonitorRefresh": "Refresh now",
+  "sshMonitorLoading": "Collecting server metrics…",
+  "sshMonitorDisconnectedDetail": "Reconnect the SSH pane to view live CPU, memory, and disk metrics.",
+  "sshMonitorUptime": "Uptime",
+  "sshMonitorLoad": "Load (1/5/15m)",
+  "sshMonitorLoadTip": "Load average over 1m / 5m / 15m: {v1} / {v5} / {v15}\nAvg processes running or waiting on CPU & disk I/O",
+  "sshMonitorLoadTipCores": "Load average over 1m / 5m / 15m: {v1} / {v5} / {v15}\n{level} ({pct}% of {cores} cores) — avg processes using or waiting on CPU & disk I/O",
+  "@sshMonitorLoadTipCores": {
+    "placeholders": {
+      "pct": {
+        "type": "int"
+      },
+      "cores": {
+        "type": "int"
+      }
+    }
+  },
+  "sshMonitorLoadLow": "Low load",
+  "sshMonitorLoadModerate": "Moderate load",
+  "sshMonitorLoadHigh": "High load",
+  "sshMonitorCpu": "CPU",
+  "sshMonitorCores": "{n} vCPU",
+  "@sshMonitorCores": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "sshMonitorUser": "User",
+  "sshMonitorSys": "Sys",
+  "sshMonitorIowait": "I/O",
+  "sshMonitorMemory": "Memory",
+  "sshMonitorAvail": "Avail",
+  "sshMonitorCache": "Cache",
+  "sshMonitorSwap": "Swap",
+  "sshMonitorNetwork": "Network",
+  "sshMonitorTotal": "Total",
+  "sshMonitorDisk": "Disk",
+  "sshMonitorProcesses": "Top Processes",
+  "sshMonitorRetry": "Retry",
   "paletteSshServers": "SSH Servers"
 }

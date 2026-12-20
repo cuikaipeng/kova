@@ -667,6 +667,13 @@ func (d *Daemon) call(c *controlConn, method string, raw json.RawMessage) (any, 
 		}
 		return d.sftpDownload(p)
 
+	case "sftp.cancel":
+		var p proto.SFTPCancelParams
+		if err := decode(&p); err != nil {
+			return nil, err
+		}
+		return d.sftpCancel(p), nil
+
 	case "ssh.test":
 		var p proto.SSHTestParams
 		if err := decode(&p); err != nil {
@@ -687,6 +694,13 @@ func (d *Daemon) call(c *controlConn, method string, raw json.RawMessage) (any, 
 			return nil, err
 		}
 		return true, d.sshReconnect(p)
+
+	case "ssh.stats":
+		var p proto.SSHStatsParams
+		if err := decode(&p); err != nil {
+			return nil, err
+		}
+		return d.sshStats(p)
 
 	case "paste.file":
 		var p proto.PasteFileParams

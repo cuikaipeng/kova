@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -403,4 +404,146 @@ func TestSSHProjectIsolatedAndPrunedWhenEmpty(t *testing.T) {
 			t.Fatalf("local session landed in SSH project %q", sshProj)
 		}
 	})
+}
+
+func TestSFTPTransferProgressAndCancel(t *testing.T) {
+	d := testDaemon(t)
+	remoteRoot := t.TempDir()
+	host, port := startDaemonTestSSH(t, "ops", "pw", remoteRoot, false)
+
+	store := secret.NewMemoryStore()
+	_ = store.Set(secret.PasswordKey("xfer1"), "pw")
+	d.sshProfiles = func() ([]sshprofile.Profile, error) {
+		return []sshprofile.Profile{{
+			ID: "xfer1", Name: "XferHost", Host: host, Port: port, User: "ops",
+			Auth: sshprofile.AuthPassword, HasPassword: true, InsecureHost: true,
+		}}, nil
+	}
+	d.sshSecrets = store
+	d.sshKnownHosts = filepath.Join(t.TempDir(), "known_hosts")
+
+	sess, err := d.create(proto.CreateParams{SSHProfile: "xfer1"})
+	if err != nil {
+		t.Fatalf("create SSH session: %v", err)
+	}
+	paneID := sess.Panes[0].ID
+
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		pn := d.findPane(paneID)
+		pn.mu.Lock()
+		ok := pn.info.SSH != nil && pn.info.SSH.State == "connected"
+		pn.mu.Unlock()
+		if ok {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+
+	var mu sync.Mutex
+	var events []proto.SFTPProgress
+	d.sftpProgressHook = func(ev proto.SFTPProgress) {
+		mu.Lock()
+		events = append(events, ev)
+		mu.Unlock()
+	}
+
+	// 1. Multi-file upload emits totals, progress, and final Done event.
+	localSrc := t.TempDir()
+	bundleDir := filepath.Join(localSrc, "release")
+	if err := os.MkdirAll(bundleDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	chunk := make([]byte, 256<<10)
+	if err := os.WriteFile(filepath.Join(bundleDir, "a.bin"), chunk, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(bundleDir, "b.bin"), chunk, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	sftpDir := filepath.ToSlash(remoteRoot)
+	res, err := d.sftpUpload(proto.SFTPUploadParams{
+		TransferID: "up-1",
+		Pane:       paneID,
+		LocalPaths: []string{bundleDir},
+		RemoteDir:  sftpDir,
+		Overwrite:  true,
+	})
+	if err != nil {
+		t.Fatalf("sftpUpload: %v", err)
+	}
+	if res.Files != 2 || res.Bytes != int64(2*len(chunk)) {
+		t.Fatalf("upload res = %+v", res)
+	}
+	mu.Lock()
+	lastUp := events[len(events)-1]
+	upCount := len(events)
+	events = nil
+	mu.Unlock()
+	if upCount < 3 || lastUp.ID != "up-1" || lastUp.Direction != "upload" || !lastUp.Done || lastUp.FilesDone != 2 || lastUp.FilesTotal != 2 || lastUp.BytesDone != lastUp.BytesTotal {
+		t.Fatalf("unexpected upload progress: count=%d last=%+v", upCount, lastUp)
+	}
+
+	// 2. Recursive download emits progress and Done event.
+	localDst := filepath.Join(t.TempDir(), "downloaded")
+	dlRes, err := d.sftpDownload(proto.SFTPDownloadParams{
+		TransferID: "dl-1",
+		Pane:       paneID,
+		RemotePath: path.Join(sftpDir, "release"),
+		LocalPath:  localDst,
+	})
+	if err != nil {
+		t.Fatalf("sftpDownload: %v", err)
+	}
+	if dlRes.Files != 2 || dlRes.Bytes != int64(2*len(chunk)) {
+		t.Fatalf("download res = %+v", dlRes)
+	}
+	mu.Lock()
+	lastDl := events[len(events)-1]
+	dlCount := len(events)
+	events = nil
+	mu.Unlock()
+	if dlCount < 3 || lastDl.ID != "dl-1" || lastDl.Direction != "download" || !lastDl.Done || lastDl.FilesDone != 2 || lastDl.BytesDone != lastDl.BytesTotal {
+		t.Fatalf("unexpected download progress: count=%d last=%+v", dlCount, lastDl)
+	}
+
+	// 3. Cancel mid-upload stops promptly, emits Canceled=true, and removes partial remote file.
+	bigLocal := filepath.Join(localSrc, "big.bin")
+	bigData := make([]byte, 4<<20)
+	if err := os.WriteFile(bigLocal, bigData, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cancelOnce := false
+	d.sftpProgressHook = func(ev proto.SFTPProgress) {
+		mu.Lock()
+		events = append(events, ev)
+		shouldCancel := !cancelOnce && ev.ID == "up-cancel" && ev.CurrentFile != ""
+		if shouldCancel {
+			cancelOnce = true
+		}
+		mu.Unlock()
+		if shouldCancel {
+			d.sftpCancel(proto.SFTPCancelParams{ID: "up-cancel"})
+		}
+	}
+	_, err = d.sftpUpload(proto.SFTPUploadParams{
+		TransferID: "up-cancel",
+		Pane:       paneID,
+		LocalPaths: []string{bigLocal},
+		RemoteDir:  sftpDir,
+		Overwrite:  true,
+	})
+	if !errors.Is(err, errSFTPCanceled) {
+		t.Fatalf("expected errSFTPCanceled, got %v", err)
+	}
+	mu.Lock()
+	lastCancel := events[len(events)-1]
+	mu.Unlock()
+	if !lastCancel.Done || !lastCancel.Canceled {
+		t.Fatalf("expected Done+Canceled final event, got %+v", lastCancel)
+	}
+	if _, statErr := os.Stat(filepath.Join(remoteRoot, "big.bin")); !errors.Is(statErr, os.ErrNotExist) {
+		t.Fatalf("partial canceled remote file should be removed, stat err = %v", statErr)
+	}
 }

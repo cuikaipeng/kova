@@ -6,6 +6,7 @@ package daemon
 
 import (
 	"bufio"
+	"context"
 	"crypto/rand"
 	"encoding/json"
 	"errors"
@@ -86,9 +87,13 @@ type Daemon struct {
 	quitOnce sync.Once
 
 	// Optional overrides for SSH testing; nil uses the default disk/keychain stores.
-	sshProfiles   func() ([]sshprofile.Profile, error)
-	sshSecrets    secret.Store
-	sshKnownHosts string
+	sshProfiles      func() ([]sshprofile.Profile, error)
+	sshSecrets       secret.Store
+	sshKnownHosts    string
+	sftpProgressHook func(proto.SFTPProgress)
+
+	sftpMu      sync.Mutex
+	sftpCancels map[string]context.CancelFunc
 }
 
 // Options are how kerod runs.

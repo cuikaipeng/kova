@@ -161,6 +161,8 @@ var actionWords = map[string]string{
 	"sidebar.toggle":      "show hide sidebar sessions list",
 	"changes.toggle":      "git diff branch panel changes review",
 	"files.toggle":        "explorer tree folder browse project files",
+	"monitor.toggle":      "ssh server monitor cpu memory disk network stats metrics",
+	"sftpDual.toggle":     "ssh sftp dual pane file manager transfer upload download local remote",
 	"rightSidebar.toggle": "show hide right sidebar panel changes files",
 	"text.bigger":         "zoom in font size larger increase text",
 	"text.smaller":        "zoom out font size decrease text",
