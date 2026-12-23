@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.2
+
+- **Fixed false `REMOTE HOST IDENTIFICATION HAS CHANGED` SSH errors.** Before starting an SSH handshake, Kova now checks `~/.ssh/known_hosts` (including Windows CRLF files, `[host]:port`, comma-separated hosts, and hashed `|1|...` entries) and prioritizes matching host-key algorithms — and prefers OpenSSH's modern `ssh-ed25519`-first order by default. Servers already trusted via OpenSSH, VS Code, or Git with `ssh-ed25519` or `ssh-rsa` keys no longer falsely fail when the server also offers `ecdsa-sha2-nistp256`.
+- **In-app Replace & Connect prompt for changed host keys.** When a remote server genuinely changes its host key (for example after an OS reinstall or IP reuse), Kova now shows a clear warning dialog displaying both the previous and new fingerprints alongside the `known_hosts` path, with an explicit **Replace & Connect** action that safely updates only the conflicting host entries (preserving comments, other hosts, and `@revoked` rules).
+
 ## 0.2.1
 
 - **Adaptive Light & Dark app icons (Light default).** Kova now ships with a new cool mist-white Light Mode icon as its default bundled icon and a matching refined Dark Mode companion icon, automatically switching the macOS Dock icon and Windows/Linux window, taskbar, and notification-area icons whenever the system appearance or Kova's appearance (<kbd>⌘</kbd><kbd>⇧</kbd><kbd>L</kbd>) changes.
