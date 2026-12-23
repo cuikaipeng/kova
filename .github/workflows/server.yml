@@ -42,9 +42,9 @@ jobs:
         include:
           - { os: linux, arch: amd64, runner: ubuntu-latest }
           - { os: linux, arch: arm64, runner: ubuntu-24.04-arm }
-          - { os: darwin, arch: arm64, runner: macos-latest }
-          # Intel's, through Rosetta, which uname -m then tells.
-          - { os: darwin, arch: amd64, runner: macos-latest, as: arch -x86_64 }
+          # Check both Apple Silicon (native) and Intel (via Rosetta) on a
+          # single macOS runner to avoid macos-latest slot contention.
+          - { os: darwin, arch: "arm64+amd64", runner: macos-latest }
           - { os: windows, arch: amd64, runner: windows-latest }
           - { os: windows, arch: arm64, runner: windows-11-arm }
     runs-on: ${{ matrix.runner }}
@@ -55,7 +55,7 @@ jobs:
           name: server
           path: build/server
       - name: Install Rosetta
-        if: matrix.as != ''
+        if: matrix.os == 'darwin'
         run: sudo softwareupdate --install-rosetta --agree-to-license || true
       - name: Install and run a session
         if: matrix.os != 'windows'
@@ -63,33 +63,48 @@ jobs:
         run: |
           set -eu
           version="$(jq -r .version mygo.json)"
-          name="kova-server-$version-${{ matrix.os }}-${{ matrix.arch }}.tar.gz"
-          rel="$RUNNER_TEMP/releases/v$version"
-          mkdir -p "$rel"
-          cp "build/server/$name" "$rel/"
-          (cd "$rel" && shasum -a 256 "$name" > "$name.sha256")
-          export HOME="$RUNNER_TEMP/home" XDG_CACHE_HOME="$RUNNER_TEMP/cache"
-          mkdir -p "$HOME"
-          unset DISPLAY WAYLAND_DISPLAY
-          KOVA_RELEASES="file://$RUNNER_TEMP/releases" ${{ matrix.as }} /bin/sh build/server/install-server.sh --no-service
-          kova="$HOME/.local/bin/kova"
-          "$kova" version
-          "$kova" new -n check -- sh -c 'echo kova-ok; sleep 300'
-          for i in $(seq 240); do
-            "$kova" read check | grep -q kova-ok && break
-            if [ "$i" = 240 ]; then
-              "$kova" read check
-              cat "$HOME/.config/kova/kovad.log" "$HOME/Library/Application Support/kova/kovad.log" 2>/dev/null || true
-              exit 1
+          check_target() {
+            local arch="$1"
+            local prefix="${2:-}"
+            local name="kova-server-$version-${{ matrix.os }}-$arch.tar.gz"
+            local base="$RUNNER_TEMP/$arch"
+            local rel="$base/releases/v$version"
+            mkdir -p "$rel"
+            cp "build/server/$name" "$rel/"
+            (cd "$rel" && shasum -a 256 "$name" > "$name.sha256")
+            export HOME="$base/home" XDG_CACHE_HOME="$base/cache"
+            mkdir -p "$HOME"
+            unset DISPLAY WAYLAND_DISPLAY
+            if [ -n "$prefix" ]; then
+              KOVA_RELEASES="file://$base/releases" $prefix /bin/sh build/server/install-server.sh --no-service
+            else
+              KOVA_RELEASES="file://$base/releases" /bin/sh build/server/install-server.sh --no-service
             fi
-            sleep 0.25
-          done
-          "$kova" daemon stop
-          # libghostty-vt came with the archive: none was downloaded.
-          test ! -e "$XDG_CACHE_HOME/mygo/natives"
-          test ! -e "$HOME/Library/Caches/mygo/natives"
-          sh build/server/install-server.sh --uninstall
-          test ! -e "$HOME/.local/lib/kova"
+            local kova="$HOME/.local/bin/kova"
+            "$kova" version
+            "$kova" new -n check -- sh -c 'echo kova-ok; sleep 300'
+            for i in $(seq 240); do
+              "$kova" read check | grep -q kova-ok && break
+              if [ "$i" = 240 ]; then
+                "$kova" read check
+                cat "$HOME/.config/kova/kovad.log" "$HOME/Library/Application Support/kova/kovad.log" 2>/dev/null || true
+                exit 1
+              fi
+              sleep 0.25
+            done
+            "$kova" daemon stop
+            # libghostty-vt came with the archive: none was downloaded.
+            test ! -e "$XDG_CACHE_HOME/mygo/natives"
+            test ! -e "$HOME/Library/Caches/mygo/natives"
+            sh build/server/install-server.sh --uninstall
+            test ! -e "$HOME/.local/lib/kova"
+          }
+          if [ "${{ matrix.os }}" = "darwin" ]; then
+            check_target arm64
+            check_target amd64 "arch -x86_64"
+          else
+            check_target "${{ matrix.arch }}"
+          fi
       - name: Install and run a session
         if: matrix.os == 'windows'
         shell: pwsh

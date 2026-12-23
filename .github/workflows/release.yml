@@ -129,9 +129,11 @@ jobs:
   # (Settings › Hosts): kovad and the kova CLI without the app, with
   # libghostty-vt, for Linux, macOS and Windows, which the install scripts
   # install and the server build updates itself from (internal/update).
-  # Each archive is checked on its own platform.
+  # Each archive is checked on its own platform. Run after `build` so the
+  # macOS app build and darwin server check don't compete for macos-latest
+  # runner slots at the same time.
   server:
-    needs: draft-release
+    needs: build
     name: Server
     uses: ./.github/workflows/server.yml
 
