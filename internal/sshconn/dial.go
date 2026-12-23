@@ -111,6 +111,9 @@ func Dial(ctx context.Context, opts DialOptions) (*Conn, error) {
 			HostKeyCallback: HostKeyCallback(opts.KnownHostsPath, hop.EffectiveName(), hop.InsecureHost, opts.TrustHostKeys),
 			Timeout:         timeout,
 		}
+		if !hop.InsecureHost {
+			cfg.HostKeyAlgorithms = HostKeyAlgorithms(opts.KnownHostsPath, addr)
+		}
 
 		var netConn net.Conn
 		if i == 0 {

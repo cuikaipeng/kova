@@ -141,6 +141,10 @@ func (a *App) connectSSHProfile(id string) {
 
 // reconnectSSHPane reconnects an existing SSH pane, optionally trusting host keys.
 func (a *App) reconnectSSHPane(paneID string, trustKeys []string) {
+	a.reconnectSSHPaneWith(paneID, trustKeys, false, "")
+}
+
+func (a *App) reconnectSSHPaneWith(paneID string, trustKeys []string, replace bool, replaceAddr string) {
 	cl := a.local().cl
 	if cl == nil {
 		a.toast(locales.StatusDisconnected())
@@ -154,7 +158,12 @@ func (a *App) reconnectSSHPane(paneID string, trustKeys []string) {
 		mp.fetched = time.Time{}
 	}
 	go func() {
-		err := cl.Call("ssh.reconnect", proto.SSHReconnectParams{ID: paneID, TrustHostKeys: trustKeys}, nil)
+		err := cl.Call("ssh.reconnect", proto.SSHReconnectParams{
+			ID:              paneID,
+			TrustHostKeys:   trustKeys,
+			ReplaceHostKeys: replace,
+			ReplaceAddr:     replaceAddr,
+		}, nil)
 		a.updateBoth(func() {
 			if err != nil {
 				a.toast(err.Error())
@@ -163,8 +172,39 @@ func (a *App) reconnectSSHPane(paneID string, trustKeys []string) {
 	}()
 }
 
+// sshHostKeyConfirmation builds the confirmation dialog for either a first-time
+// unknown host key (TOFU) or a changed host key (destructive replacement).
+func sshHostKeyConfirmation(hk proto.SSHHostKeyPrompt, onAccept func()) *confirmation {
+	if hk.Changed {
+		prev := strings.TrimSpace(hk.PreviousKeyType + " " + hk.PreviousFingerprint)
+		if prev == "" {
+			prev = "—"
+		}
+		next := strings.TrimSpace(hk.KeyType + " " + hk.Fingerprint)
+		file := hk.KnownHostsPath
+		if file == "" {
+			file = "~/.ssh/known_hosts"
+		}
+		return &confirmation{
+			open:    true,
+			title:   locales.SshHostKeyChangedTitle(hk.Host),
+			detail:  locales.SshHostKeyChangedDetail(hk.Addr, prev, next, file),
+			action:  locales.SshHostKeyReplace(),
+			destroy: true,
+			run:     onAccept,
+		}
+	}
+	return &confirmation{
+		open:   true,
+		title:  locales.SshHostKeyTitle(hk.Host),
+		detail: locales.SshHostKeyDetail(hk.Addr, hk.KeyType, hk.Fingerprint),
+		action: locales.SshHostKeyTrust(),
+		run:    onAccept,
+	}
+}
+
 // checkSSHHostKeyPrompts inspects updated sessions for any SSH pane awaiting
-// TOFU host key confirmation and surfaces the confirmation modal once per key.
+// host key confirmation (TOFU or changed host key) and surfaces the modal once.
 func (a *App) checkSSHHostKeyPrompts() {
 	if a.confirm != nil && a.confirm.open {
 		return
@@ -180,21 +220,19 @@ func (a *App) checkSSHHostKeyPrompts() {
 				continue
 			}
 			hk := p.SSH.HostKeyPrompt
-			if a.sshPrompted[p.ID] == hk.KeyLine {
+			token := hk.KeyLine
+			if hk.Changed {
+				token = "changed:" + token
+			}
+			if a.sshPrompted[p.ID] == token {
 				continue
 			}
-			a.sshPrompted[p.ID] = hk.KeyLine
+			a.sshPrompted[p.ID] = token
 			paneID := p.ID
 			prompt := *hk
-			a.confirm = &confirmation{
-				open:   true,
-				title:  locales.SshHostKeyTitle(prompt.Host),
-				detail: locales.SshHostKeyDetail(prompt.Addr, prompt.KeyType, prompt.Fingerprint),
-				action: locales.SshHostKeyTrust(),
-				run: func() {
-					a.reconnectSSHPane(paneID, []string{prompt.KeyLine})
-				},
-			}
+			a.confirm = sshHostKeyConfirmation(prompt, func() {
+				a.reconnectSSHPaneWith(paneID, []string{prompt.KeyLine}, prompt.Changed, prompt.Addr)
+			})
 			return
 		}
 	}

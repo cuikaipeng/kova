@@ -7356,6 +7356,40 @@ func (msgs Messages) SshHostKeyTrust() string {
 	return Catalog.Format(msgs.locale, "sshHostKeyTrust", nil)
 }
 
+// SshHostKeyChangedTitle says "Host key changed for {host}"
+// in the language the app shows.
+func SshHostKeyChangedTitle(host string) string {
+	return In(i18n.Locale()).SshHostKeyChangedTitle(host)
+}
+
+// SshHostKeyChangedTitle says "Host key changed for {host}"
+// in the language of msgs.
+func (msgs Messages) SshHostKeyChangedTitle(host string) string {
+	return Catalog.Format(msgs.locale, "sshHostKeyChangedTitle", map[string]any{"host": host})
+}
+
+// SshHostKeyChangedDetail says "The host key presented by {addr} differs from your known_hosts file. This happens after a server reinstall or IP reus…"
+// in the language the app shows.
+func SshHostKeyChangedDetail(addr string, prev string, next string, file string) string {
+	return In(i18n.Locale()).SshHostKeyChangedDetail(addr, prev, next, file)
+}
+
+// SshHostKeyChangedDetail says "The host key presented by {addr} differs from your known_hosts file. This happens after a server reinstall or IP reus…"
+// in the language of msgs.
+func (msgs Messages) SshHostKeyChangedDetail(addr string, prev string, next string, file string) string {
+	return Catalog.Format(msgs.locale, "sshHostKeyChangedDetail", map[string]any{"addr": addr, "prev": prev, "next": next, "file": file})
+}
+
+// SshHostKeyReplace says "Replace & Connect"
+// in the language the app shows.
+func SshHostKeyReplace() string { return In(i18n.Locale()).SshHostKeyReplace() }
+
+// SshHostKeyReplace says "Replace & Connect"
+// in the language of msgs.
+func (msgs Messages) SshHostKeyReplace() string {
+	return Catalog.Format(msgs.locale, "sshHostKeyReplace", nil)
+}
+
 // SshReconnect says "Reconnect"
 // in the language the app shows.
 func SshReconnect() string { return In(i18n.Locale()).SshReconnect() }

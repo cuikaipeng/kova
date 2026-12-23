@@ -619,21 +619,19 @@ func (a *App) testSSHProfile(id string, trustKeys []string) {
 				return
 			}
 			if res.HostKeyPrompt != nil {
-				hk := res.HostKeyPrompt
-				a.ss.confirm = &confirmation{
-					open:   true,
-					title:  locales.SshHostKeyTitle(hk.Host),
-					detail: locales.SshHostKeyDetail(hk.Addr, hk.KeyType, hk.Fingerprint),
-					action: locales.SshHostKeyTrust(),
-					run: func() {
-						go func() {
-							_ = cl.Call("ssh.trust", proto.SSHTrustParams{KeyLine: hk.KeyLine}, nil)
-							a.updateBoth(func() {
-								a.testSSHProfile(id, append(slices.Clone(trustKeys), hk.KeyLine))
-							})
-						}()
-					},
-				}
+				hk := *res.HostKeyPrompt
+				a.ss.confirm = sshHostKeyConfirmation(hk, func() {
+					go func() {
+						_ = cl.Call("ssh.trust", proto.SSHTrustParams{
+							KeyLine: hk.KeyLine,
+							Replace: hk.Changed,
+							Addr:    hk.Addr,
+						}, nil)
+						a.updateBoth(func() {
+							a.testSSHProfile(id, append(slices.Clone(trustKeys), hk.KeyLine))
+						})
+					}()
+				})
 				return
 			}
 			if !res.OK {

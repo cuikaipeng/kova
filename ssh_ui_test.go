@@ -163,6 +163,28 @@ func TestSSHQuickConnectPaletteAndTOFU(t *testing.T) {
 	if a.confirm != nil {
 		t.Fatal("TOFU dialog re-opened for already prompted keyLine")
 	}
+
+	// Changed host key surfaces a destructive replacement warning with old & new fingerprints.
+	a.st.Sessions[len(a.st.Sessions)-1].Panes[0].SSH.HostKeyPrompt = &proto.SSHHostKeyPrompt{
+		ProfileName:         "Bastion",
+		Host:                "bastion.example.com",
+		Addr:                "bastion.example.com:22",
+		KeyType:             "ecdsa-sha2-nistp256",
+		Fingerprint:         "SHA256:newkey999",
+		KeyLine:             "bastion.example.com ecdsa-sha2-nistp256 AAAAE2VjZHNh",
+		Changed:             true,
+		PreviousKeyType:     "ssh-ed25519",
+		PreviousFingerprint: "SHA256:oldkey111",
+		KnownHostsPath:      `C:\Users\User\.ssh\known_hosts`,
+	}
+	a.checkSSHHostKeyPrompts()
+	if a.confirm == nil || !a.confirm.open || !a.confirm.destroy {
+		t.Fatalf("expected destructive host-key-changed dialog, got %+v", a.confirm)
+	}
+	if !strings.Contains(a.confirm.detail, "SHA256:oldkey111") || !strings.Contains(a.confirm.detail, "SHA256:newkey999") {
+		t.Fatalf("host-key-changed detail missing old/new fingerprints: %q", a.confirm.detail)
+	}
+	tt.Frame()
 }
 
 func TestSFTPRightSidebarStates(t *testing.T) {

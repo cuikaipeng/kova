@@ -2,8 +2,11 @@ package sshconn
 
 import (
 	"context"
+	"crypto/ecdsa"
 	"crypto/ed25519"
+	"crypto/elliptic"
 	"crypto/rand"
+	"crypto/rsa"
 	"encoding/pem"
 	"errors"
 	"io"
@@ -11,12 +14,14 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/pkg/sftp"
 	"golang.org/x/crypto/ssh"
 	"golang.org/x/crypto/ssh/agent"
+	"golang.org/x/crypto/ssh/knownhosts"
 
 	"kero/internal/secret"
 	"kero/internal/sshprofile"
@@ -29,6 +34,7 @@ type testServerOpts struct {
 	allowedPubKey ssh.PublicKey
 	enableForward bool
 	sftpDir       string
+	extraHostKeys []ssh.Signer
 }
 
 type testSSHServer struct {
@@ -77,6 +83,9 @@ func startTestSSHServer(t *testing.T, opts testServerOpts) *testSSHServer {
 		}
 	}
 	cfg.AddHostKey(hostSigner)
+	for _, k := range opts.extraHostKeys {
+		cfg.AddHostKey(k)
+	}
 
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -393,4 +402,141 @@ func TestAutoAuthWithEmptyAgentAndMultipleKeys(t *testing.T) {
 		t.Fatalf("AuthAuto with empty agent + 2nd default key failed: %v", err)
 	}
 	_ = conn.Close()
+}
+
+func TestDialMatchesKnownHostsKeyAlgorithm(t *testing.T) {
+	// Start a server offering 3 distinct host key types (ed25519, ecdsa-p256,
+	// rsa), matching a standard OpenSSH Linux server.
+	ecdsaPriv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ecdsaSigner, err := ssh.NewSignerFromKey(ecdsaPriv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rsaPriv, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rsaSigner, err := ssh.NewSignerFromKey(rsaPriv)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	srv := startTestSSHServer(t, testServerOpts{
+		user:          "ops",
+		password:      "pass123",
+		extraHostKeys: []ssh.Signer{ecdsaSigner, rsaSigner},
+	})
+	store := secret.NewMemoryStore()
+	_ = store.Set(secret.PasswordKey("p1"), "pass123")
+	profiles := []sshprofile.Profile{{
+		ID: "p1", Name: "MultiKey", Host: srv.host, Port: srv.port, User: "ops",
+		Auth: sshprofile.AuthPassword, HasPassword: true,
+	}}
+	norm := knownhosts.Normalize(srv.addr)
+
+	cases := []struct {
+		name  string
+		entry string
+	}{
+		{
+			name:  "ed25519 recorded by OpenSSH",
+			entry: knownhosts.Line([]string{norm}, srv.hostKey.PublicKey()) + "\n",
+		},
+		{
+			name:  "rsa recorded with Windows CRLF",
+			entry: knownhosts.Line([]string{norm}, rsaSigner.PublicKey()) + "\r\n",
+		},
+		{
+			name:  "ecdsa-p256 recorded previously",
+			entry: knownhosts.Line([]string{norm}, ecdsaSigner.PublicKey()) + "\n",
+		},
+		{
+			name:  "hashed hostname ed25519 entry",
+			entry: knownhosts.Line([]string{knownhosts.HashHostname(norm)}, srv.hostKey.PublicKey()) + "\n",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			kh := filepath.Join(t.TempDir(), "known_hosts")
+			if err := os.WriteFile(kh, []byte(tc.entry), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			conn, err := Dial(context.Background(), DialOptions{
+				ProfileID: "p1", Profiles: profiles, Secrets: store, KnownHostsPath: kh,
+			})
+			if err != nil {
+				t.Fatalf("Dial failed despite matching known_hosts key (%s): %v", tc.name, err)
+			}
+			_ = conn.Close()
+		})
+	}
+}
+
+func TestReplaceHostKeyPreservesOtherEntries(t *testing.T) {
+	srvOld := startTestSSHServer(t, testServerOpts{user: "ops", password: "pw"})
+	srvNew := startTestSSHServer(t, testServerOpts{user: "ops", password: "pw"})
+	srvOther := startTestSSHServer(t, testServerOpts{user: "ops", password: "pw"})
+
+	kh := filepath.Join(t.TempDir(), "known_hosts")
+	normNew := knownhosts.Normalize(srvNew.addr)
+	hashedNew := knownhosts.HashHostname(normNew)
+	initial := strings.Join([]string{
+		"# user comment",
+		knownhosts.Line([]string{"keep.example.com"}, srvOther.hostKey.PublicKey()),
+		knownhosts.Line([]string{normNew, "alias.example.com"}, srvOld.hostKey.PublicKey()),
+		knownhosts.Line([]string{hashedNew}, srvOld.hostKey.PublicKey()),
+		"@revoked " + knownhosts.Line([]string{"revoked.example.com"}, srvOther.hostKey.PublicKey()),
+	}, "\r\n") + "\r\n"
+	if err := os.WriteFile(kh, []byte(initial), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	store := secret.NewMemoryStore()
+	_ = store.Set(secret.PasswordKey("p1"), "pw")
+	profiles := []sshprofile.Profile{{
+		ID: "p1", Name: "Reinstalled", Host: srvNew.host, Port: srvNew.port, User: "ops",
+		Auth: sshprofile.AuthPassword, HasPassword: true,
+	}}
+
+	_, err := Dial(context.Background(), DialOptions{
+		ProfileID: "p1", Profiles: profiles, Secrets: store, KnownHostsPath: kh,
+	})
+	var chg *HostKeyChangedError
+	if !errors.As(err, &chg) {
+		t.Fatalf("expected HostKeyChangedError, got %v", err)
+	}
+	if chg.KeyLine == "" || chg.PreviousKeyType == "" || chg.PreviousFingerprint == "" {
+		t.Fatalf("HostKeyChangedError missing metadata: %+v", chg)
+	}
+
+	if err := ReplaceHostKey(kh, chg.Addr, chg.KeyLine); err != nil {
+		t.Fatalf("ReplaceHostKey: %v", err)
+	}
+
+	// Re-dialing succeeds now that the old conflicting entries were replaced.
+	conn, err := Dial(context.Background(), DialOptions{
+		ProfileID: "p1", Profiles: profiles, Secrets: store, KnownHostsPath: kh,
+	})
+	if err != nil {
+		t.Fatalf("Dial after ReplaceHostKey failed: %v", err)
+	}
+	_ = conn.Close()
+
+	after, err := os.ReadFile(kh)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(after)
+	for _, mustKeep := range []string{"# user comment", "keep.example.com", "alias.example.com", "@revoked revoked.example.com"} {
+		if !strings.Contains(text, mustKeep) {
+			t.Fatalf("ReplaceHostKey dropped %q from known_hosts:\n%s", mustKeep, text)
+		}
+	}
+	if strings.Contains(text, hashedNew) {
+		t.Fatalf("ReplaceHostKey left stale hashed entry %q in known_hosts:\n%s", hashedNew, text)
+	}
 }

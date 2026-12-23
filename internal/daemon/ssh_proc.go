@@ -225,6 +225,25 @@ func (p *sshProc) run(ctx context.Context, prof sshprofile.Profile, profiles []s
 			finish(1, unk.Error(), prompt, true)
 			return
 		}
+		var chg *sshconn.HostKeyChangedError
+		if errors.As(err, &chg) {
+			prompt := &proto.SSHHostKeyPrompt{
+				ProfileName:         chg.ProfileName,
+				Host:                chg.Host,
+				Addr:                chg.Addr,
+				KeyType:             chg.KeyType,
+				Fingerprint:         chg.Fingerprint,
+				KeyLine:             chg.KeyLine,
+				Changed:             true,
+				PreviousKeyType:     chg.PreviousKeyType,
+				PreviousFingerprint: chg.PreviousFingerprint,
+				KnownHostsPath:      chg.KnownHostsPath,
+			}
+			p.writeBanner(fmt.Sprintf("\r\n\x1b[31mREMOTE HOST IDENTIFICATION HAS CHANGED for %s\x1b[0m\r\n\x1b[2mNew key: %s %s\r\nKnown hosts: %s\x1b[0m\r\n",
+				chg.Addr, chg.KeyType, chg.Fingerprint, chg.KnownHostsPath))
+			finish(1, chg.Error(), prompt, true)
+			return
+		}
 		p.writeBanner("\r\n\x1b[31mSSH connection failed: " + err.Error() + "\x1b[0m\r\n")
 		finish(1, err.Error(), nil, true)
 		return
@@ -534,18 +553,42 @@ func (d *Daemon) sshTest(p proto.SSHTestParams) (proto.SSHTestResult, error) {
 				},
 			}, nil
 		}
+		var chg *sshconn.HostKeyChangedError
+		if errors.As(err, &chg) {
+			return proto.SSHTestResult{
+				OK:        false,
+				JumpChain: jumps,
+				Error:     chg.Error(),
+				HostKeyPrompt: &proto.SSHHostKeyPrompt{
+					ProfileName:         chg.ProfileName,
+					Host:                chg.Host,
+					Addr:                chg.Addr,
+					KeyType:             chg.KeyType,
+					Fingerprint:         chg.Fingerprint,
+					KeyLine:             chg.KeyLine,
+					Changed:             true,
+					PreviousKeyType:     chg.PreviousKeyType,
+					PreviousFingerprint: chg.PreviousFingerprint,
+					KnownHostsPath:      chg.KnownHostsPath,
+				},
+			}, nil
+		}
 		return proto.SSHTestResult{OK: false, JumpChain: jumps, Error: err.Error()}, nil
 	}
 	return proto.SSHTestResult{OK: true, DurationMs: dur.Milliseconds(), JumpChain: jumps}, nil
 }
 
-// sshTrust persists an approved host key line to known_hosts.
+// sshTrust persists an approved host key line to known_hosts (or replaces
+// conflicting entries for Addr when Replace is set).
 func (d *Daemon) sshTrust(p proto.SSHTrustParams) error {
+	if p.Replace {
+		return sshconn.ReplaceHostKey(d.sshKnownHostsPath(), p.Addr, p.KeyLine)
+	}
 	return sshconn.TrustHostKey(d.sshKnownHostsPath(), p.KeyLine)
 }
 
-// sshReconnect reconnects an existing SSH pane, optionally trusting a host key
-// line first (after TOFU confirmation).
+// sshReconnect reconnects an existing SSH pane, optionally trusting or
+// replacing a host key line first.
 func (d *Daemon) sshReconnect(p proto.SSHReconnectParams) error {
 	pn := d.findPane(p.ID)
 	if pn == nil {
@@ -553,7 +596,13 @@ func (d *Daemon) sshReconnect(p proto.SSHReconnectParams) error {
 	}
 	for _, line := range p.TrustHostKeys {
 		if strings.TrimSpace(line) != "" {
-			if err := sshconn.TrustHostKey(d.sshKnownHostsPath(), line); err != nil {
+			var err error
+			if p.ReplaceHostKeys {
+				err = sshconn.ReplaceHostKey(d.sshKnownHostsPath(), p.ReplaceAddr, line)
+			} else {
+				err = sshconn.TrustHostKey(d.sshKnownHostsPath(), line)
+			}
+			if err != nil {
 				return err
 			}
 		}

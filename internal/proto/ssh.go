@@ -22,14 +22,19 @@ type SSHPane struct {
 	HostKeyPrompt *SSHHostKeyPrompt `json:"hostKeyPrompt,omitempty"`
 }
 
-// SSHHostKeyPrompt carries an unknown host key's details for TOFU approval.
+// SSHHostKeyPrompt carries an unknown or changed host key's details for user
+// approval (TOFU or explicit known_hosts replacement).
 type SSHHostKeyPrompt struct {
-	ProfileName string `json:"profileName"`
-	Host        string `json:"host"`
-	Addr        string `json:"addr"`
-	KeyType     string `json:"keyType"`
-	Fingerprint string `json:"fingerprint"`
-	KeyLine     string `json:"keyLine"`
+	ProfileName         string `json:"profileName"`
+	Host                string `json:"host"`
+	Addr                string `json:"addr"`
+	KeyType             string `json:"keyType"`
+	Fingerprint         string `json:"fingerprint"`
+	KeyLine             string `json:"keyLine"`
+	Changed             bool   `json:"changed,omitempty"`
+	PreviousKeyType     string `json:"previousKeyType,omitempty"`
+	PreviousFingerprint string `json:"previousFingerprint,omitempty"`
+	KnownHostsPath      string `json:"knownHostsPath,omitempty"`
 }
 
 // SSHTestParams test dialing an SSH profile (and its jump chain).
@@ -48,15 +53,20 @@ type SSHTestResult struct {
 }
 
 // SSHTrustParams persist an approved host key line into ~/.ssh/known_hosts.
+// When Replace is true, existing regular entries for Addr are removed first.
 type SSHTrustParams struct {
 	KeyLine string `json:"keyLine"`
+	Replace bool   `json:"replace,omitempty"`
+	Addr    string `json:"addr,omitempty"`
 }
 
-// SSHReconnectParams reconnect an existing SSH pane, optionally trusting a
-// host key first.
+// SSHReconnectParams reconnect an existing SSH pane, optionally trusting or
+// replacing a host key first.
 type SSHReconnectParams struct {
-	ID            string   `json:"id"`
-	TrustHostKeys []string `json:"trustHostKeys,omitempty"`
+	ID              string   `json:"id"`
+	TrustHostKeys   []string `json:"trustHostKeys,omitempty"`
+	ReplaceHostKeys bool     `json:"replaceHostKeys,omitempty"`
+	ReplaceAddr     string   `json:"replaceAddr,omitempty"`
 }
 
 // SFTPUploadParams upload local files or directories directly from disk to a
