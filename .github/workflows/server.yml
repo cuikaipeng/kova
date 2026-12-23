@@ -43,8 +43,8 @@ jobs:
           - { os: linux, arch: amd64, runner: ubuntu-latest }
           - { os: linux, arch: arm64, runner: ubuntu-24.04-arm }
           # Check both Apple Silicon (native) and Intel (via Rosetta) on a
-          # single macOS runner to avoid macos-latest slot contention.
-          - { os: darwin, arch: "arm64+amd64", runner: macos-latest }
+          # single macOS runner to avoid runner slot contention.
+          - { os: darwin, arch: "arm64+amd64", runner: macos-15 }
           - { os: windows, arch: amd64, runner: windows-latest }
           - { os: windows, arch: arm64, runner: windows-11-arm }
     runs-on: ${{ matrix.runner }}
