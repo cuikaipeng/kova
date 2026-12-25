@@ -7,6 +7,11 @@ on:
   # on, in a new draft: the draft of the version, if there is one, and its
   # tag go, so the release is of this commit. A published release stays.
   workflow_dispatch:
+    inputs:
+      skip_macos:
+        description: Skip macOS CI runner (upload macOS DMGs locally via scripts/upload-macos-local.sh)
+        type: boolean
+        default: false
 
 permissions:
   contents: write # the draft release, its tag, and the uploads to it
@@ -85,6 +90,7 @@ jobs:
   # the same macOS runner so a release only needs one macOS runner slot total.
   build-macos:
     needs: server
+    if: ${{ inputs.skip_macos != true }}
     name: macOS
     runs-on: macos-15-intel
     steps:
@@ -201,6 +207,7 @@ jobs:
   # app's updates are signed with, which the server build checks.
   server-sign:
     needs: [server, build-macos, test]
+    if: ${{ !cancelled() && needs.server.result == 'success' && needs.test.result == 'success' && (needs.build-macos.result == 'success' || needs.build-macos.result == 'skipped') }}
     name: Sign the server build
     runs-on: ubuntu-latest
     steps:
@@ -231,6 +238,7 @@ jobs:
   # it is published.
   assets:
     needs: [build, build-macos, server-sign]
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.server-sign.result == 'success' && (needs.build-macos.result == 'success' || needs.build-macos.result == 'skipped') }}
     name: Check the release
     runs-on: ubuntu-latest
     steps:
@@ -249,7 +257,9 @@ jobs:
           version="$(jq -r .version mygo.json)"
           names="$(gh release view "v$version" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')"
           want="install-server.sh install-server.ps1 install.sh install.ps1 SHA256SUMS"
-          want="$want kova-$version-macos-arm64.dmg kova-$version-macos-amd64.dmg"
+          if [ "${{ inputs.skip_macos }}" != "true" ]; then
+            want="$want kova-$version-macos-arm64.dmg kova-$version-macos-amd64.dmg"
+          fi
           want="$want kova-$version-windows-amd64-setup.exe kova-$version-windows-arm64-setup.exe"
           want="$want kova-$version-linux-amd64.deb kova-$version-linux-arm64.deb"
           want="$want kova-$version-linux-x86_64.rpm kova-$version-linux-aarch64.rpm"
