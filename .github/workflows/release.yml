@@ -56,7 +56,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: macOS, os: macos-15-intel, platform: "darwin/arm64,darwin/amd64" }
           - { name: Windows, os: ubuntu-latest, platform: "windows/amd64,windows/arm64" }
           - { name: Linux, os: ubuntu-latest, platform: "linux/amd64,linux/arm64" }
     steps:
@@ -67,11 +66,36 @@ jobs:
       - name: Install NSIS, for the Windows installers
         if: matrix.name == 'Windows'
         run: sudo apt-get update && sudo apt-get install -y nsis
+      - name: Build and upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
+        run: |
+          # Retry upload when parallel matrix jobs momentarily race on SHA256SUMS --clobber.
+          for attempt in 1 2 3; do
+            if go tool mygo build -platform "${{ matrix.platform }}" -upload; then
+              exit 0
+            fi
+            [ "$attempt" -lt 3 ] || exit 1
+            echo "Build/upload attempt $attempt failed; retrying in 5s..."
+            sleep 5
+          done
+
+  # Build macOS desktop installers and run the darwin server smoke check on
+  # the same macOS runner so a release only needs one macOS runner slot total.
+  build-macos:
+    needs: server
+    name: macOS
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
       # Signs with the Developer ID of mygo.json and notarizes with its
       # NOTARY profile when MACOS_CERTIFICATE is configured; otherwise falls
       # back to ad-hoc signing.
       - name: Import the certificate and the notary credentials
-        if: runner.os == 'macOS'
         env:
           MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
           MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
@@ -103,15 +127,50 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
         run: |
-          # Retry upload when parallel matrix jobs momentarily race on SHA256SUMS --clobber.
+          # Retry upload when parallel jobs momentarily race on SHA256SUMS --clobber.
           for attempt in 1 2 3; do
-            if go tool mygo build -platform "${{ matrix.platform }}" -upload; then
+            if go tool mygo build -platform "darwin/arm64,darwin/amd64" -upload; then
               exit 0
             fi
             [ "$attempt" -lt 3 ] || exit 1
             echo "Build/upload attempt $attempt failed; retrying in 5s..."
             sleep 5
           done
+      - uses: actions/download-artifact@v4
+        with:
+          name: server
+          path: build/server
+      - name: Check server build (darwin/amd64)
+        shell: bash
+        run: |
+          set -eu
+          version="$(jq -r .version mygo.json)"
+          name="kova-server-$version-darwin-amd64.tar.gz"
+          rel="$RUNNER_TEMP/server-check/releases/v$version"
+          mkdir -p "$rel"
+          cp "build/server/$name" "$rel/"
+          (cd "$rel" && shasum -a 256 "$name" > "$name.sha256")
+          export HOME="$RUNNER_TEMP/server-check/home" XDG_CACHE_HOME="$RUNNER_TEMP/server-check/cache"
+          mkdir -p "$HOME"
+          unset DISPLAY WAYLAND_DISPLAY
+          KOVA_RELEASES="file://$RUNNER_TEMP/server-check/releases" /bin/sh build/server/install-server.sh --no-service
+          kova="$HOME/.local/bin/kova"
+          "$kova" version
+          "$kova" new -n check -- sh -c 'echo kova-ok; sleep 300'
+          for i in $(seq 240); do
+            "$kova" read check | grep -q kova-ok && break
+            if [ "$i" = 240 ]; then
+              "$kova" read check
+              cat "$HOME/.config/kova/kovad.log" "$HOME/Library/Application Support/kova/kovad.log" 2>/dev/null || true
+              exit 1
+            fi
+            sleep 0.25
+          done
+          "$kova" daemon stop
+          test ! -e "$XDG_CACHE_HOME/mygo/natives"
+          test ! -e "$HOME/Library/Caches/mygo/natives"
+          sh build/server/install-server.sh --uninstall
+          test ! -e "$HOME/.local/lib/kova"
 
   # What a release is of passes its tests, as from a branch run by hand.
   test:
@@ -129,18 +188,19 @@ jobs:
   # (Settings › Hosts): kovad and the kova CLI without the app, with
   # libghostty-vt, for Linux, macOS and Windows, which the install scripts
   # install and the server build updates itself from (internal/update).
-  # Each archive is checked on its own platform. Run after `build` so the
-  # macOS app build and darwin server check don't compete for macOS
-  # runner slots at the same time.
+  # Linux and Windows archives are checked here; darwin is checked in
+  # `build-macos` so the release uses only one macOS runner.
   server:
-    needs: build
+    needs: draft-release
     name: Server
     uses: ./.github/workflows/server.yml
+    with:
+      check-darwin: false
 
   # Signed apart from the jobs that run what was built, with the key the
   # app's updates are signed with, which the server build checks.
   server-sign:
-    needs: [server, test]
+    needs: [server, build-macos, test]
     name: Sign the server build
     runs-on: ubuntu-latest
     steps:
@@ -170,7 +230,7 @@ jobs:
   # latest links, and the app's Install and Update of hosts: say so before
   # it is published.
   assets:
-    needs: [build, server-sign]
+    needs: [build, build-macos, server-sign]
     name: Check the release
     runs-on: ubuntu-latest
     steps:

@@ -8,6 +8,11 @@ name: Server build
 # requests; release.yml before it signs what it built.
 on:
   workflow_call:
+    inputs:
+      check-darwin:
+        description: Run the macOS server check job (release.yml runs it on its macOS build runner)
+        type: boolean
+        default: true
   workflow_dispatch:
 
 permissions:
@@ -42,10 +47,6 @@ jobs:
         include:
           - { os: linux, arch: amd64, runner: ubuntu-latest }
           - { os: linux, arch: arm64, runner: ubuntu-24.04-arm }
-          # Check darwin on Intel macOS runner to avoid Apple Silicon MacCloud
-          # queue contention (both darwin-arm64 and darwin-amd64 archives are
-          # built and signed in build / server-sign).
-          - { os: darwin, arch: amd64, runner: macos-15-intel }
           - { os: windows, arch: amd64, runner: windows-latest }
           - { os: windows, arch: arm64, runner: windows-11-arm }
     runs-on: ${{ matrix.runner }}
@@ -133,3 +134,47 @@ jobs:
           if (Test-Path (Join-Path $env:LOCALAPPDATA 'mygo\natives')) { throw 'libghostty-vt was downloaded' }
           powershell -NoProfile -ExecutionPolicy Bypass -Command "$install -Uninstall"
           if (Test-Path (Join-Path $env:LOCALAPPDATA 'Programs\kova-server')) { throw 'the install stayed' }
+
+  check-darwin:
+    needs: build
+    if: ${{ inputs.check-darwin != false }}
+    name: Check (darwin/amd64)
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v4
+        with:
+          name: server
+          path: build/server
+      - name: Install and run a session
+        shell: bash
+        run: |
+          set -eu
+          version="$(jq -r .version mygo.json)"
+          name="kova-server-$version-darwin-amd64.tar.gz"
+          rel="$RUNNER_TEMP/releases/v$version"
+          mkdir -p "$rel"
+          cp "build/server/$name" "$rel/"
+          (cd "$rel" && shasum -a 256 "$name" > "$name.sha256")
+          export HOME="$RUNNER_TEMP/home" XDG_CACHE_HOME="$RUNNER_TEMP/cache"
+          mkdir -p "$HOME"
+          unset DISPLAY WAYLAND_DISPLAY
+          KOVA_RELEASES="file://$RUNNER_TEMP/releases" /bin/sh build/server/install-server.sh --no-service
+          kova="$HOME/.local/bin/kova"
+          "$kova" version
+          "$kova" new -n check -- sh -c 'echo kova-ok; sleep 300'
+          for i in $(seq 240); do
+            "$kova" read check | grep -q kova-ok && break
+            if [ "$i" = 240 ]; then
+              "$kova" read check
+              cat "$HOME/.config/kova/kovad.log" "$HOME/Library/Application Support/kova/kovad.log" 2>/dev/null || true
+              exit 1
+            fi
+            sleep 0.25
+          done
+          "$kova" daemon stop
+          # libghostty-vt came with the archive: none was downloaded.
+          test ! -e "$XDG_CACHE_HOME/mygo/natives"
+          test ! -e "$HOME/Library/Caches/mygo/natives"
+          sh build/server/install-server.sh --uninstall
+          test ! -e "$HOME/.local/lib/kova"
