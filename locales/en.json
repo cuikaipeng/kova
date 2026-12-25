@@ -1332,6 +1332,7 @@
   "sftpUploadFolderTitle": "Upload Folder to {dir}",
   "sftpDownload": "Download…",
   "sftpDownloadTitle": "Download {name}",
+  "sftpOpenFolder": "Open Folder",
   "sftpGoUp": "Parent folder",
   "sftpGoHome": "Home folder",
   "sftpGoRoot": "Root folder /",

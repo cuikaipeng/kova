@@ -7530,6 +7530,16 @@ func (msgs Messages) SftpDownloadTitle(name string) string {
 	return Catalog.Format(msgs.locale, "sftpDownloadTitle", map[string]any{"name": name})
 }
 
+// SftpOpenFolder says "Open Folder"
+// in the language the app shows.
+func SftpOpenFolder() string { return In(i18n.Locale()).SftpOpenFolder() }
+
+// SftpOpenFolder says "Open Folder"
+// in the language of msgs.
+func (msgs Messages) SftpOpenFolder() string {
+	return Catalog.Format(msgs.locale, "sftpOpenFolder", nil)
+}
+
 // SftpGoUp says "Parent folder"
 // in the language the app shows.
 func SftpGoUp() string { return In(i18n.Locale()).SftpGoUp() }

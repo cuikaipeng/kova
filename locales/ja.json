@@ -750,6 +750,7 @@
   "sftpUploadFolderTitle": "{dir} へフォルダをアップロード",
   "sftpDownload": "ダウンロード…",
   "sftpDownloadTitle": "{name} をダウンロード",
+  "sftpOpenFolder": "フォルダを開く",
   "sftpGoUp": "上のフォルダ",
   "sftpGoHome": "ホームフォルダ",
   "sftpGoRoot": "ルート /",

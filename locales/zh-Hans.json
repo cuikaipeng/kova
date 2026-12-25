@@ -750,6 +750,7 @@
   "sftpUploadFolderTitle": "上传文件夹到 {dir}",
   "sftpDownload": "下载…",
   "sftpDownloadTitle": "下载 {name}",
+  "sftpOpenFolder": "进入此目录",
   "sftpGoUp": "上级目录",
   "sftpGoHome": "主目录",
   "sftpGoRoot": "根目录 /",

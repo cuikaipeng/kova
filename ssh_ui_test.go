@@ -845,3 +845,124 @@ func TestSFTPDualPaneUIAndInteractions(t *testing.T) {
 	}
 	tt.Frame()
 }
+
+func TestSFTPSidebarTreeExpandAndDoubleClickEnter(t *testing.T) {
+	a := testApp(t)
+	a.local().conn = connReady
+	sshPane := proto.Pane{
+		ID: "ssh-pane-tree-1", Shell: "ssh", Dir: "/root", Status: proto.Idle, Progress: -1,
+		SSH: &proto.SSHPane{
+			ProfileID: "p1", Name: "Prod", Host: "10.0.0.10", User: "root",
+			State: "connected", Home: "/root",
+		},
+	}
+	a.st = proto.State{
+		Projects: []proto.Project{{ID: "proj-ssh", Name: "SSH", SSH: true}},
+		Sessions: []proto.Session{{
+			ID: "s-ssh", Project: "proj-ssh", Name: "Prod",
+			Pane: sshPane, Panes: []proto.Pane{sshPane}, Focus: sshPane.ID,
+		}},
+	}
+	a.mergeState(a.local(), a.st)
+	a.selected = "s-ssh"
+	a.prefs.Side = sideFiles
+
+	now := time.Now()
+	seedDir := func(dir string, entries []proto.FSEntry) {
+		if a.side.files.dirs == nil {
+			a.side.files.dirs = map[string]*dirList{}
+		}
+		a.side.files.dirs[filesKeyFor(a.local(), &sshPane, dir)] = &dirList{
+			entries: entries,
+			gen:     a.side.files.gen,
+			fetched: now,
+		}
+	}
+	seedDir("/root", []proto.FSEntry{
+		{Name: "projects", Dir: true},
+		{Name: "notes.txt"},
+	})
+	seedDir("/root/projects", []proto.FSEntry{
+		{Name: "app", Dir: true},
+		{Name: "README.md"},
+	})
+	seedDir("/root/projects/app", []proto.FSEntry{
+		{Name: "app", Dir: true},
+		{Name: "main.go"},
+	})
+	seedDir("/root/projects/app/app", []proto.FSEntry{
+		{Name: "nested.txt"},
+	})
+
+	tt := ui.NewTester(a.view, 1180, 760)
+	tt.Frame()
+	if !tt.HasText("projects") || tt.HasText("README.md") {
+		t.Fatal("expected /root entries shown and /root/projects initially collapsed")
+	}
+
+	// Single click on "projects" expands the folder inline without changing SFTP root.
+	if err := tt.Click("projects"); err != nil {
+		t.Fatalf("single click projects: %v", err)
+	}
+	tt.Frame()
+	if _, root := a.filesRoot(&a.st.Sessions[0]); root != "/root" {
+		t.Fatalf("single click changed SFTP root to %q, want /root", root)
+	}
+	if !tt.HasText("README.md") || !tt.HasText("app") {
+		t.Fatal("expected single click to expand projects and reveal its children")
+	}
+
+	// Wait past the double-click window, then single click again to collapse.
+	tt.Advance(time.Second)
+	if err := tt.Click("projects"); err != nil {
+		t.Fatalf("second single click projects: %v", err)
+	}
+	tt.Frame()
+	if tt.HasText("README.md") {
+		t.Fatal("expected second single click to collapse projects")
+	}
+
+	// Double-click "projects" to enter /root/projects directly.
+	tt.Advance(time.Second)
+	if err := tt.Click("projects"); err != nil {
+		t.Fatalf("double-click 1 projects: %v", err)
+	}
+	tt.Advance(100 * time.Millisecond)
+	if err := tt.Click("projects"); err != nil {
+		t.Fatalf("double-click 2 projects: %v", err)
+	}
+	tt.Frame()
+	if _, root := a.filesRoot(&a.st.Sessions[0]); root != "/root/projects" {
+		t.Fatalf("expected double-click to set SFTP root=/root/projects, got %q", root)
+	}
+	if a.side.files.sftpPathEdit != "/root/projects" {
+		t.Fatalf("expected sftpPathEdit=/root/projects, got %q", a.side.files.sftpPathEdit)
+	}
+	if a.side.files.open[filesKeyFor(a.local(), &sshPane, "/root/projects")] {
+		t.Fatal("expected transient open state cleared when entering folder via double-click")
+	}
+	if !tt.HasText("README.md") || !tt.HasText("app") || tt.HasText("notes.txt") {
+		t.Fatal("expected /root/projects entries at root level after double-click")
+	}
+
+	// Double-click "app" (which contains a same-named child folder "app") and verify
+	// root enters /root/projects/app without accidentally expanding /root/projects/app/app.
+	tt.Advance(time.Second)
+	if err := tt.Click("app"); err != nil {
+		t.Fatalf("double-click 1 app: %v", err)
+	}
+	tt.Advance(100 * time.Millisecond)
+	if err := tt.Click("app"); err != nil {
+		t.Fatalf("double-click 2 app: %v", err)
+	}
+	tt.Frame()
+	if _, root := a.filesRoot(&a.st.Sessions[0]); root != "/root/projects/app" {
+		t.Fatalf("expected double-click to set SFTP root=/root/projects/app, got %q", root)
+	}
+	if !tt.HasText("main.go") || !tt.HasText("app") {
+		t.Fatal("expected /root/projects/app entries after double-click")
+	}
+	if tt.HasText("nested.txt") {
+		t.Fatal("expected inner same-named app folder to stay collapsed after double-click release")
+	}
+}

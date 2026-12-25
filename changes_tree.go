@@ -145,7 +145,7 @@ func (a *App) changesTree(c *ui.Context, pal *palette, s *proto.Session, cf *cha
 					ch.treeClosed = map[string]bool{}
 				}
 				ch.treeClosed[scope+"|"+it.path] = it.open
-			})
+			}, nil)
 			drag(row, it.path)
 			return
 		}
@@ -189,14 +189,16 @@ func treeRow(c *ui.Context, pal *palette, depth int, current bool) ui.Element {
 	return row
 }
 
-// treeFolder is a folder of a tree, which a click folds or unfolds;
-// faded, it is one git ignores.
-func (a *App) treeFolder(c *ui.Context, pal *palette, name, tip string, depth int, open, faded bool, toggle func()) ui.Element {
+// treeFolder is a folder of a tree, which a click folds or unfolds and an
+// optional doubleClick enters; faded, it is one git ignores.
+func (a *App) treeFolder(c *ui.Context, pal *palette, name, tip string, depth int, open, faded bool, toggle, doubleClick func()) ui.Element {
 	row := treeRow(c, pal, depth, false).Tooltip(tip)
 	if faded {
 		row.Opacity(0.55)
 	}
-	if row.Clicked() {
+	if doubleClick != nil && row.DoubleClicked() {
+		doubleClick()
+	} else if row.Clicked() {
 		toggle()
 	}
 	row.Children(func() {

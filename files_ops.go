@@ -280,6 +280,12 @@ func (a *App) entryMenu(m *ui.Menu, s *proto.Session, pane string, it fileItem) 
 		dir, rel = it.path, it.rel
 	}
 	if isSSH {
+		if it.Dir {
+			if m.Item(locales.SftpOpenFolder()).Chosen() {
+				a.setSFTPRoot(pane, it.path)
+			}
+			m.Separator()
+		}
 		if m.Item(locales.SftpDownload()).Chosen() {
 			a.sftpDownloadEntry(pane, it)
 		}

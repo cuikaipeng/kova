@@ -355,7 +355,7 @@ func (a *App) filesSide(c *ui.Context, pal *palette, s *proto.Session) {
 		ls = &ui.ListState{}
 		fs.places[filesKeyFor(h, p, root)] = ls
 	}
-	ls.Key = func(i int) any { return treeKey{items[i].rel, items[i].Dir} }
+	ls.Key = func(i int) any { return treeKey{root + "\x00" + items[i].rel, items[i].Dir} }
 	var shown string
 	if v := a.viewOf(s); v != nil && v.kind == sideFiles && v.file != nil {
 		shown = v.file.path
@@ -370,13 +370,21 @@ func (a *App) filesSide(c *ui.Context, pal *palette, s *proto.Session) {
 			ui.Text(c, it.err).FontSize(12).TextColor(pal.textFaint).SingleLine().Ellipsis("…").Padding(4, 8, 4, 6+12*float32(it.depth)+28).Tooltip(it.err)
 		case it.Dir:
 			key := filesKeyFor(h, p, it.path)
+			var onDoubleClick func()
+			if isSSH {
+				targetDir := it.path
+				onDoubleClick = func() {
+					delete(fs.open, key)
+					a.defer_(func() { a.setSFTPRoot(pid, targetDir) })
+				}
+			}
 			row := a.treeFolder(c, pal, it.Name, it.rel, it.depth, it.open, it.Ignored, func() {
 				if it.open {
 					delete(fs.open, key)
 				} else {
 					fs.open[key] = true
 				}
-			})
+			}, onDoubleClick)
 			row.ContextMenu(func(m *ui.Menu) { a.entryMenu(m, s, pid, it) })
 			row.Drag(fileDrag{host: h.name, path: it.path})
 			a.dropTarget(row, pal, pid, it.path)
