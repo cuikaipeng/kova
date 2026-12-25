@@ -1,7 +1,7 @@
 {
   "name": "Kova",
   "identifier": "app.kova",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "out": "build",
   "i18n": {
     "dir": "locales",

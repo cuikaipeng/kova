@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.3
+
+- **Double-click to enter folders in the right-sidebar SFTP panel.** While keeping single-click tree expand/collapse intact, double-clicking any folder in the right SFTP panel now navigates directly into that directory as the active SFTP root (syncing the path bar and avoiding accidental expansion on identically named nested folders), and folders now include an **Open Folder** action in their right-click context menu.
+
 ## 0.2.2
 
 - **Fixed false `REMOTE HOST IDENTIFICATION HAS CHANGED` SSH errors.** Before starting an SSH handshake, Kova now checks `~/.ssh/known_hosts` (including Windows CRLF files, `[host]:port`, comma-separated hosts, and hashed `|1|...` entries) and prioritizes matching host-key algorithms — and prefers OpenSSH's modern `ssh-ed25519`-first order by default. Servers already trusted via OpenSSH, VS Code, or Git with `ssh-ed25519` or `ssh-rsa` keys no longer falsely fail when the server also offers `ecdsa-sha2-nistp256`.
