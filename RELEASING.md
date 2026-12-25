@@ -1,54 +1,73 @@
 # Releasing Kova
 
-A release is a tag: pushing `vX.Y.Z` runs the Release workflow
-(`.github/workflows/release.yml`), which builds the app for macOS, Windows
-and Linux, the server build for each platform, runs the tests, and leaves
-it all in a draft release. Publishing the draft releases it.
+The Release workflow (`.github/workflows/release.yml`) builds Kova for
+macOS, Windows, and Linux, builds and signs `kova-server` for every
+platform, runs the test suite, and populates a draft GitHub release.
+Publishing the draft releases it.
 
 ## Steps
 
-1. Pick the version: a patch (2.1.4 → 2.1.5) for fixes and small
+1. Pick the version: a patch (`0.2.2` → `0.2.3`) for fixes and small
    changes, a minor for features.
 2. Set it in `mygo.json` (`"version"`).
 3. Add its section to the top of `CHANGELOG.md`: what changed since the
-   last release (`git log vX.Y.Z..HEAD`), for the people who use Kova,
-   not for who reads the code. Name settings as the app shows them
-   (Settings › Hosts), credit outside contributors (Thanks @name), and
-   say when hosts get a change with their next update. Leave out what
-   changes nothing a user would notice, and fixes not confirmed to work.
-4. Commit both as `Release X.Y.Z`, tag it `vX.Y.Z`, and push `main` and
-   the tag:
+   last release (`git log vX.Y.Z..HEAD`), written for Kova users.
+4. Commit both as `Release vX.Y.Z` and push `main`:
 
    ```sh
-   git commit -am "Release X.Y.Z"
-   git tag vX.Y.Z
+   git commit -am "Release vX.Y.Z"
    git push origin main
-   git push origin vX.Y.Z
    ```
 
-5. Wait for the Release run of the tag to finish (about 5 minutes):
+5. Trigger the Release workflow on `main` via `workflow_dispatch` (which
+   replaces any existing draft for `vX.Y.Z`, moves the tag to `HEAD`, and
+   starts the build). Do **not** use `gh run rerun --failed` on
+   `release.yml` — rerunning failed jobs with the reusable `server.yml`
+   workflow can hang in `queued`.
 
    ```sh
-   gh run list --workflow release.yml --limit 1
-   gh run watch <run id> --exit-status
+   gh workflow run release.yml --repo cuikaipeng/kova --ref main
+   gh run list --repo cuikaipeng/kova --workflow release.yml --limit 1
+   gh run watch <run id> --repo cuikaipeng/kova --exit-status
    ```
 
-6. Once every job succeeded, publish the draft, without asking:
+6. **macOS runner queue fallback (prefer GitHub Actions; fall back locally after 5 minutes):**
+   - Always try GitHub Actions first so macOS gets both `.dmg` installers
+     and signed in-app auto-update packages (`update-darwin-*.json` and
+     `.delta` patches).
+   - Once the `macOS` job starts queuing, wait up to **5 minutes** for a
+     runner. If it acquires a runner in time, let GitHub Actions finish.
+   - If the `macOS` job is still `queued` after **5 minutes**, stop
+     waiting: cancel the stuck run, re-run `release.yml` with
+     `skip_macos=true` (Ubuntu/Windows + `kova-server` finish in ~3–4
+     minutes), and build/upload the macOS `.dmg` installers locally on a
+     Mac:
+
+     ```sh
+     gh run cancel <stuck run id> --repo cuikaipeng/kova
+     gh workflow run release.yml --repo cuikaipeng/kova --ref main -f skip_macos=true
+     # Once the draft release is ready (or after CI finishes):
+     sh scripts/upload-macos-local.sh vX.Y.Z cuikaipeng/kova
+     ```
+
+     Without a local `MYGO_UPDATER_PRIVATE_KEY`, the local fallback ships
+     ad-hoc-signed `kova-X.Y.Z-macos-arm64.dmg` and
+     `kova-X.Y.Z-macos-amd64.dmg` (and updates `SHA256SUMS`), without
+     `update-darwin-*.json`.
+
+7. Sync local tags and publish the draft release (`Kova vX.Y.Z`) with the
+   Downloads table, What's Changed from `CHANGELOG.md`, and the macOS
+   `xattr -cr /Applications/Kova.app` note:
 
    ```sh
-   gh release edit vX.Y.Z --draft=false
+   git fetch origin --tags --force
+   gh release edit vX.Y.Z --repo cuikaipeng/kova --draft=false --title "Kova vX.Y.Z" --notes "..."
    ```
 
-   Where `gh` can't edit releases, run the Publish release workflow
-   (`.github/workflows/publish-release.yml`) on `main` instead: it
-   publishes the draft of `mygo.json`'s version.
-
-   If a job failed, leave the draft unpublished and report what failed.
-   Fixed, the workflow can run again by hand (Run workflow on `main`),
-   which replaces the draft and moves the tag to that commit; a
-   published release stays as it is.
+   If a job failed for a code/packaging reason, leave the draft
+   unpublished and report what failed. A published release stays as it is.
 
 The tag must match `mygo.json`'s version, or the run stops at its first
-job. Kova is released, so changes keep older apps, kovads and config
+job. Kova is released, so changes keep older apps, `kovad`s, and config
 files working: `proto.Version` goes up only for a breaking change to the
 protocol, not for a new optional field or frame.
