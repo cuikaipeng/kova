@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0
+
+- **SSH Ops Suite (Identities, Port Forwards, Snippets & Batch Exec).** **Settings › SSH** now includes dedicated tabs for reusable **Identities** (shared SSH keys/passwords stored in your OS keychain with one-click Ed25519 key pair generation), **Port Forwards** (pure-Go Local `-L`, Remote `-R`, and Dynamic SOCKS5 `-D` tunnels with optional AutoStart), and **Snippets** with concurrent multi-server **Batch Execution**. SSH authentication also recognizes Chinese PAM password prompts (`密码`/`口令`) and separates TCP dial from SSH handshake timeouts.
+- **Cross-platform AES-256-GCM Encrypted Backup & Restore.** Export and restore SSH servers, identities, snippets, port forwards, and (when passphrase-protected) keychain secrets via portable `.kovabackup.json` archives encrypted with Argon2id + AES-256-GCM, with per-category preview and Merge/Replace restore modes.
+- **Server Monitor & SFTP Upgrades.** The SSH **Monitor** panel now includes cached NVIDIA **GPU** stats (`nvidia-smi`), **Docker Containers** with Start/Stop/Restart actions, and sortable Top-15 processes with confirmed `SIGTERM` / `SIGKILL` controls. **SFTP** adds multi-stream resumable downloads (`.kova-part` checkpoints), failed-transfer Retry/Dismiss, background OS completion notifications, dual-pane directory filtering, Back/Forward history navigation, and **Remote ↔ Remote** streaming transfer directly between connected SSH servers.
+- **Terminal Session Recording, Live Encoding & Smart History.** Connected SSH pane headers add one-click ANSI-stripped session log recording (`REC`), live character encoding switching (`UTF-8`, `GB18030/GBK`, `Big5`, `Shift-JIS`, `ISO-8859-1`), and a searchable per-server **History & Snippets** quick modal with secret/ignorespace filtering.
+- **Built-in SSH MCP Server & Persistent Audit Log.** Run `kova mcp [--agent <name>]` over stdio (zero TCP ports, communicating strictly over the local `kovad` socket) to expose secret-free SSH hosts, command execution, SFTP read/write, and server metrics to AI coding agents (Claude Code, Codex, Cursor, Gemini CLI). Commands are risk-classified (`read`/`modify`/`high`) with in-app approval dialogs (high-risk commands always require explicit confirmation) and a persistent, filterable **Agent Activity Audit Log** in **Settings › Agents**.
+
 ## 0.2.3
 
 - **Double-click to enter folders in the right-sidebar SFTP panel.** While keeping single-click tree expand/collapse intact, double-clicking any folder in the right SFTP panel now navigates directly into that directory as the active SFTP root (syncing the path bar and avoiding accidental expansion on identically named nested folders), and folders now include an **Open Folder** action in their right-click context menu.
