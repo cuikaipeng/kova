@@ -186,13 +186,20 @@ type App struct {
 	quick  quickTerm    // the terminal the global shortcut drops down
 
 	// Built-in SSH client profiles and UI state.
-	sshProfiles []sshprofile.Profile
-	sshLoaded   bool
-	sshPath     string            // optional override in tests
-	sshSecrets  secret.Store      // optional override in tests
-	sshQuick    sshQuickState     // Quick Connect modal
-	sshPrompted map[string]string // paneID -> last prompted known_hosts keyLine
-	sftpDual    sftpDualState     // Dual-Pane SFTP (Local <-> Remote) view state
+	sshProfiles   []sshprofile.Profile
+	sshIdentities []sshprofile.Identity
+	sshSnippets   []sshprofile.Snippet
+	sshForwards   []sshprofile.PortForward
+	sshLoaded     bool
+	sshPath       string                     // optional override in tests
+	sshSecrets    secret.Store               // optional override in tests
+	sshQuick      sshQuickState              // Quick Connect modal
+	sshCmdPop     sshCmdPopupState           // Per-server Smart History & Snippets modal
+	sshPrompted   map[string]string          // paneID -> last prompted known_hosts keyLine
+	sftpDual      sftpDualState              // Dual-Pane SFTP (Local <-> Remote) view state
+	mcpApprovals  []proto.MCPApprovalRequest // Pending MCP agent approval prompts
+	mcpDialogID   string                     // ID of the approval currently shown
+	mcpDialogOpen bool                       // DialogBase open binding for mcpApprovalView
 }
 
 // confirmation is a question the app asks before something it cannot undo.
@@ -351,6 +358,10 @@ func (a *App) event(h *host, cl *client.Client, m proto.Message) {
 	case "sftp.progress":
 		if m.SFTPProgress != nil {
 			a.handleSFTPProgress(*m.SFTPProgress)
+		}
+	case "mcp.approval":
+		if m.MCPApproval != nil {
+			a.handleMCPApproval(*m.MCPApproval)
 		}
 	}
 }

@@ -74,7 +74,7 @@ type Message struct {
 	Result any    `json:"result,omitempty"`
 	Error  string `json:"error,omitempty"`
 
-	Event string `json:"event,omitempty"` // "state", "select", "action", "notice", "browser", "sftp.progress"
+	Event string `json:"event,omitempty"` // "state", "select", "action", "notice", "browser", "sftp.progress", "mcp.approval"
 	State *State `json:"state,omitempty"`
 	// Select asks the app to show a session ("kero focus").
 	Select string `json:"select,omitempty"`
@@ -89,6 +89,8 @@ type Message struct {
 	Browser *BrowserRequest `json:"browser,omitempty"`
 	// SFTPProgress streams live upload/download progress for an SSH pane.
 	SFTPProgress *SFTPProgress `json:"sftpProgress,omitempty"`
+	// MCPApproval requests user approval for a gated MCP agent action.
+	MCPApproval *MCPApprovalRequest `json:"mcpApproval,omitempty"`
 }
 
 // Notice is a desktop notification a program in a session sent.

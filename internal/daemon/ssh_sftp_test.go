@@ -1,8 +1,10 @@
 package daemon
 
 import (
+	"bytes"
 	"crypto/ed25519"
 	"crypto/rand"
+	"encoding/json"
 	"errors"
 	"io"
 	"log"
@@ -545,5 +547,200 @@ func TestSFTPTransferProgressAndCancel(t *testing.T) {
 	}
 	if _, statErr := os.Stat(filepath.Join(remoteRoot, "big.bin")); !errors.Is(statErr, os.ErrNotExist) {
 		t.Fatalf("partial canceled remote file should be removed, stat err = %v", statErr)
+	}
+}
+
+func TestSFTPMultiStreamResumableDownloadAndRemoteCopy(t *testing.T) {
+	// Lower multi-stream thresholds for fast deterministic testing.
+	oldMin, oldChunk := sftpMultiStreamMinSize, sftpMultiStreamChunkSize
+	sftpMultiStreamMinSize = 16 << 10
+	sftpMultiStreamChunkSize = 4 << 10
+	t.Cleanup(func() {
+		sftpMultiStreamMinSize = oldMin
+		sftpMultiStreamChunkSize = oldChunk
+	})
+
+	d := testDaemon(t)
+	rootA := t.TempDir()
+	rootB := t.TempDir()
+	hostA, portA := startDaemonTestSSH(t, "u1", "p1", rootA, false)
+	hostB, portB := startDaemonTestSSH(t, "u2", "p2", rootB, false)
+
+	store := secret.NewMemoryStore()
+	_ = store.Set(secret.PasswordKey("srvA"), "p1")
+	_ = store.Set(secret.PasswordKey("srvB"), "p2")
+	d.sshProfiles = func() ([]sshprofile.Profile, error) {
+		return []sshprofile.Profile{
+			{ID: "srvA", Name: "Alpha", Host: hostA, Port: portA, User: "u1", Auth: sshprofile.AuthPassword, HasPassword: true, InsecureHost: true},
+			{ID: "srvB", Name: "Beta", Host: hostB, Port: portB, User: "u2", Auth: sshprofile.AuthPassword, HasPassword: true, InsecureHost: true},
+		}, nil
+	}
+	d.sshSecrets = store
+	d.sshKnownHosts = filepath.Join(t.TempDir(), "known_hosts")
+
+	waitConnected := func(paneID string) {
+		t.Helper()
+		deadline := time.Now().Add(5 * time.Second)
+		for time.Now().Before(deadline) {
+			pn := d.findPane(paneID)
+			pn.mu.Lock()
+			ok := pn.info.SSH != nil && pn.info.SSH.State == "connected"
+			pn.mu.Unlock()
+			if ok {
+				return
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+		t.Fatalf("pane %s did not connect in time", paneID)
+	}
+
+	sessA, err := d.create(proto.CreateParams{SSHProfile: "srvA"})
+	if err != nil {
+		t.Fatalf("create srvA: %v", err)
+	}
+	sessB, err := d.create(proto.CreateParams{SSHProfile: "srvB"})
+	if err != nil {
+		t.Fatalf("create srvB: %v", err)
+	}
+	paneA := sessA.Panes[0].ID
+	paneB := sessB.Panes[0].ID
+	waitConnected(paneA)
+	waitConnected(paneB)
+
+	// Write a 32 KiB file on srvA with deterministic random bytes.
+	payload := make([]byte, 32<<10)
+	if _, err := rand.Read(payload); err != nil {
+		t.Fatal(err)
+	}
+	remoteFileA := filepath.Join(rootA, "archive.bin")
+	if err := os.WriteFile(remoteFileA, payload, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	stA, err := os.Stat(remoteFileA)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var mu sync.Mutex
+	var events []proto.SFTPProgress
+	d.sftpProgressHook = func(ev proto.SFTPProgress) {
+		mu.Lock()
+		events = append(events, ev)
+		mu.Unlock()
+	}
+
+	// 1. Fresh multi-stream download uses multiple streams and matches byte-for-byte.
+	dst1 := filepath.Join(t.TempDir(), "archive.bin")
+	res1, err := d.sftpDownload(proto.SFTPDownloadParams{
+		TransferID: "ms-1",
+		Pane:       paneA,
+		RemotePath: filepath.ToSlash(remoteFileA),
+		LocalPath:  dst1,
+	})
+	if err != nil {
+		t.Fatalf("multi-stream sftpDownload: %v", err)
+	}
+	if res1.Files != 1 || res1.Bytes != int64(len(payload)) {
+		t.Fatalf("unexpected res1: %+v", res1)
+	}
+	got1, err := os.ReadFile(dst1)
+	if err != nil || !bytes.Equal(got1, payload) {
+		t.Fatalf("multi-stream downloaded bytes mismatch (err=%v, len=%d)", err, len(got1))
+	}
+	mu.Lock()
+	sawMulti := false
+	for _, ev := range events {
+		if ev.ID == "ms-1" && ev.Streams > 1 {
+			sawMulti = true
+		}
+	}
+	events = nil
+	mu.Unlock()
+	if !sawMulti {
+		t.Fatal("expected multi-stream download to report Streams > 1")
+	}
+
+	// 2. Resumable download reuses pre-completed chunks from .kova-part + .meta and cleans up.
+	dst2 := filepath.Join(t.TempDir(), "resumed.bin")
+	partPath := dst2 + ".kova-part"
+	metaPath := partPath + ".meta"
+	partial := make([]byte, len(payload))
+	copy(partial[:16<<10], payload[:16<<10]) // first 4 chunks of 4 KiB already completed
+	if err := os.WriteFile(partPath, partial, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	meta := sftpPartMeta{
+		RemotePath: filepath.ToSlash(remoteFileA),
+		Size:       stA.Size(),
+		ModTime:    stA.ModTime().Truncate(time.Second).UnixMilli(),
+		ChunkSize:  sftpMultiStreamChunkSize,
+		Done:       []bool{true, true, true, true, false, false, false, false},
+	}
+	metaJSON, err := json.Marshal(meta)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(metaPath, metaJSON, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.sftpDownload(proto.SFTPDownloadParams{
+		TransferID: "ms-resume",
+		Pane:       paneA,
+		RemotePath: filepath.ToSlash(remoteFileA),
+		LocalPath:  dst2,
+		Resume:     true,
+	}); err != nil {
+		t.Fatalf("resumable sftpDownload: %v", err)
+	}
+	got2, err := os.ReadFile(dst2)
+	if err != nil || !bytes.Equal(got2, payload) {
+		t.Fatalf("resumed download bytes mismatch (err=%v, len=%d)", err, len(got2))
+	}
+	if _, err := os.Stat(partPath); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf(".kova-part should be renamed/cleaned up, stat err=%v", err)
+	}
+	if _, err := os.Stat(metaPath); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf(".meta should be removed after completion, stat err=%v", err)
+	}
+	mu.Lock()
+	sawResumed := false
+	for _, ev := range events {
+		if ev.ID == "ms-resume" && ev.Resumed {
+			sawResumed = true
+		}
+	}
+	mu.Unlock()
+	if !sawResumed {
+		t.Fatal("expected resumed download to report Resumed=true")
+	}
+
+	// 3. Remote <-> Remote sftpCopy transfers nested directory + binary file from srvA to srvB.
+	if err := os.MkdirAll(filepath.Join(rootA, "deploy/sub"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(rootA, "deploy/sub/app.conf"), []byte("listen=8080\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	copyRes, err := d.sftpCopy(proto.SFTPCopyParams{
+		TransferID: "r2r-1",
+		SrcPane:    paneA,
+		SrcPaths:   []string{filepath.ToSlash(remoteFileA), filepath.ToSlash(filepath.Join(rootA, "deploy"))},
+		DstPane:    paneB,
+		DstDir:     filepath.ToSlash(rootB),
+		Overwrite:  true,
+	})
+	if err != nil {
+		t.Fatalf("sftpCopy: %v", err)
+	}
+	if copyRes.Files != 2 {
+		t.Fatalf("sftpCopy files = %d, want 2", copyRes.Files)
+	}
+	gotBArchive, err := os.ReadFile(filepath.Join(rootB, "archive.bin"))
+	if err != nil || !bytes.Equal(gotBArchive, payload) {
+		t.Fatalf("remote-to-remote archive.bin mismatch: err=%v len=%d", err, len(gotBArchive))
+	}
+	gotBConf, err := os.ReadFile(filepath.Join(rootB, "deploy/sub/app.conf"))
+	if err != nil || string(gotBConf) != "listen=8080\n" {
+		t.Fatalf("remote-to-remote nested file mismatch: %q err=%v", string(gotBConf), err)
 	}
 }

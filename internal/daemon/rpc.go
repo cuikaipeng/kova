@@ -667,12 +667,33 @@ func (d *Daemon) call(c *controlConn, method string, raw json.RawMessage) (any, 
 		}
 		return d.sftpDownload(p)
 
+	case "sftp.copy":
+		var p proto.SFTPCopyParams
+		if err := decode(&p); err != nil {
+			return nil, err
+		}
+		return d.sftpCopy(p)
+
 	case "sftp.cancel":
 		var p proto.SFTPCancelParams
 		if err := decode(&p); err != nil {
 			return nil, err
 		}
 		return d.sftpCancel(p), nil
+
+	case "ssh.proc.kill":
+		var p proto.SSHProcKillParams
+		if err := decode(&p); err != nil {
+			return nil, err
+		}
+		return true, d.sshProcKill(p)
+
+	case "ssh.docker.action":
+		var p proto.SSHDockerActionParams
+		if err := decode(&p); err != nil {
+			return nil, err
+		}
+		return true, d.sshDockerAction(p)
 
 	case "ssh.test":
 		var p proto.SSHTestParams
@@ -701,6 +722,122 @@ func (d *Daemon) call(c *controlConn, method string, raw json.RawMessage) (any, 
 			return nil, err
 		}
 		return d.sshStats(p)
+
+	case "ssh.forwards.list":
+		return d.sshForwardsList()
+
+	case "ssh.forwards.start":
+		var p proto.SSHForwardParams
+		if err := decode(&p); err != nil {
+			return nil, err
+		}
+		return d.sshForwardStart(p.ID)
+
+	case "ssh.forwards.stop":
+		var p proto.SSHForwardParams
+		if err := decode(&p); err != nil {
+			return nil, err
+		}
+		return true, d.sshForwardStop(p.ID)
+
+	case "ssh.exec":
+		var p proto.SSHExecParams
+		if err := decode(&p); err != nil {
+			return nil, err
+		}
+		return d.sshExec(p)
+
+	case "ssh.log.start":
+		var p proto.SSHLogParams
+		if err := decode(&p); err != nil {
+			return nil, err
+		}
+		return d.sshLogStart(p)
+
+	case "ssh.log.stop":
+		var p proto.SSHLogParams
+		if err := decode(&p); err != nil {
+			return nil, err
+		}
+		return d.sshLogStop(p)
+
+	case "ssh.encoding":
+		var p proto.SSHEncodingParams
+		if err := decode(&p); err != nil {
+			return nil, err
+		}
+		return true, d.sshSetEncoding(p)
+
+	case "ssh.history":
+		var p proto.SSHHistoryParams
+		if err := decode(&p); err != nil {
+			return nil, err
+		}
+		return d.sshHistorySuggest(p), nil
+
+	case "mcp.hosts":
+		return d.mcpHostsConfig()
+
+	case "mcp.policy.get":
+		return d.mcpPolicyGet(), nil
+
+	case "mcp.policy.update":
+		var p proto.MCPPolicyUpdateParams
+		if err := decode(&p); err != nil {
+			return nil, err
+		}
+		return d.mcpPolicyUpdate(p), nil
+
+	case "mcp.activity.list":
+		var p proto.MCPActivityListParams
+		if err := decode(&p); err != nil {
+			return nil, err
+		}
+		return d.mcpActivityList(p), nil
+
+	case "mcp.activity.log":
+		var p proto.MCPActivityEntry
+		if err := decode(&p); err != nil {
+			return nil, err
+		}
+		return d.mcpActivityLog(p), nil
+
+	case "mcp.approval.request":
+		var p proto.MCPApprovalRequest
+		if err := decode(&p); err != nil {
+			return nil, err
+		}
+		return d.mcpApprovalRequest(c, p)
+
+	case "mcp.approval.decide":
+		var p proto.MCPApprovalDecision
+		if err := decode(&p); err != nil {
+			return nil, err
+		}
+		return d.mcpApprovalDecide(p), nil
+
+	case "mcp.metrics":
+		var p struct {
+			ProfileID string `json:"profileId"`
+		}
+		if err := decode(&p); err != nil {
+			return nil, err
+		}
+		return d.mcpProfileStats(p.ProfileID)
+
+	case "mcp.file.read":
+		var p mcpFileParams
+		if err := decode(&p); err != nil {
+			return nil, err
+		}
+		return d.mcpFileRead(p)
+
+	case "mcp.file.write":
+		var p mcpFileParams
+		if err := decode(&p); err != nil {
+			return nil, err
+		}
+		return true, d.mcpFileWrite(p)
 
 	case "paste.file":
 		var p proto.PasteFileParams

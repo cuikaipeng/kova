@@ -20,12 +20,16 @@ import (
 	"kero/internal/sshprofile"
 )
 
-const defaultDialTimeout = 15 * time.Second
+const (
+	defaultDialTimeout      = 15 * time.Second
+	defaultHandshakeTimeout = 30 * time.Second
+)
 
 // DialOptions configures dialing an SSH profile (including any jump hosts).
 type DialOptions struct {
 	ProfileID      string
 	Profiles       []sshprofile.Profile
+	Identities     []sshprofile.Identity
 	Secrets        secret.Store
 	KnownHostsPath string
 	TrustHostKeys  []string
@@ -58,9 +62,11 @@ func Dial(ctx context.Context, opts DialOptions) (*Conn, error) {
 	if opts.Secrets == nil {
 		opts.Secrets = secret.Default()
 	}
-	timeout := opts.Timeout
-	if timeout <= 0 {
-		timeout = defaultDialTimeout
+	dialTimeout := opts.Timeout
+	hsTimeout := opts.Timeout
+	if dialTimeout <= 0 {
+		dialTimeout = defaultDialTimeout
+		hsTimeout = defaultHandshakeTimeout
 	}
 	status := func(msg string) {
 		if opts.OnStatus != nil {
@@ -94,7 +100,7 @@ func Dial(ctx context.Context, opts DialOptions) (*Conn, error) {
 			status(fmt.Sprintf("Jumping through %s to %s (%d/%d)...", chain[i-1].EffectiveName(), hop.EffectiveName(), i+1, len(chain)))
 		}
 
-		methods, authClosers, err := buildAuthMethods(hop, opts.Secrets)
+		methods, authClosers, effUser, err := buildAuthMethods(hop, opts.Identities, opts.Secrets)
 		closers = append(closers, authClosers...)
 		if err != nil {
 			cleanup()
@@ -106,10 +112,10 @@ func Dial(ctx context.Context, opts DialOptions) (*Conn, error) {
 		}
 
 		cfg := &ssh.ClientConfig{
-			User:            hop.EffectiveUser(),
+			User:            effUser,
 			Auth:            methods,
 			HostKeyCallback: HostKeyCallback(opts.KnownHostsPath, hop.EffectiveName(), hop.InsecureHost, opts.TrustHostKeys),
-			Timeout:         timeout,
+			Timeout:         hsTimeout,
 		}
 		if !hop.InsecureHost {
 			cfg.HostKeyAlgorithms = HostKeyAlgorithms(opts.KnownHostsPath, addr)
@@ -117,17 +123,17 @@ func Dial(ctx context.Context, opts DialOptions) (*Conn, error) {
 
 		var netConn net.Conn
 		if i == 0 {
-			dialer := &net.Dialer{Timeout: timeout}
+			dialer := &net.Dialer{Timeout: dialTimeout, KeepAlive: 30 * time.Second}
 			netConn, err = dialer.DialContext(ctx, "tcp", addr)
 		} else {
-			netConn, err = dialThroughClient(ctx, clients[i-1], addr, timeout)
+			netConn, err = dialThroughClient(ctx, clients[i-1], addr, dialTimeout)
 		}
 		if err != nil {
 			cleanup()
 			return nil, fmt.Errorf("connecting to %s (%s): %w", hop.EffectiveName(), addr, err)
 		}
 
-		cl, err := handshakeSSH(ctx, netConn, addr, cfg, timeout)
+		cl, err := handshakeSSH(ctx, netConn, addr, cfg, hsTimeout)
 		if err != nil {
 			_ = netConn.Close()
 			cleanup()
@@ -352,11 +358,20 @@ func handshakeSSH(ctx context.Context, conn net.Conn, addr string, cfg *ssh.Clie
 	return ssh.NewClient(cc, chans, reqs), nil
 }
 
-func buildAuthMethods(p sshprofile.Profile, store secret.Store) ([]ssh.AuthMethod, []io.Closer, error) {
+func buildAuthMethods(p sshprofile.Profile, identities []sshprofile.Identity, store secret.Store) ([]ssh.AuthMethod, []io.Closer, string, error) {
 	var methods []ssh.AuthMethod
 	var signers []ssh.Signer
 	var closers []io.Closer
 	seenPub := map[string]bool{}
+	effUser := p.EffectiveUser()
+
+	var ident *sshprofile.Identity
+	if p.IdentityID != "" {
+		ident = sshprofile.FindIdentity(identities, p.IdentityID)
+		if ident != nil && strings.TrimSpace(p.User) == "" && strings.TrimSpace(ident.User) != "" {
+			effUser = strings.TrimSpace(ident.User)
+		}
+	}
 
 	appendSigner := func(s ssh.Signer) {
 		if s == nil || s.PublicKey() == nil {
@@ -372,8 +387,9 @@ func buildAuthMethods(p sshprofile.Profile, store secret.Store) ([]ssh.AuthMetho
 
 	// golang.org/x/crypto/ssh marks each AuthMethod name ("publickey") as tried
 	// after the first attempt and skips any subsequent AuthMethod with the same
-	// name. All public-key signers (explicit key files, default ~/.ssh keys, and
-	// SSH agent keys) MUST therefore be merged into a single ssh.PublicKeys call.
+	// name. All public-key signers (explicit key files, identity keys, default
+	// ~/.ssh keys, and SSH agent keys) MUST therefore be merged into a single
+	// ssh.PublicKeys call.
 	addAgent := func(required bool) error {
 		ag, closer, err := dialAgent()
 		if err != nil {
@@ -404,8 +420,8 @@ func buildAuthMethods(p sshprofile.Profile, store secret.Store) ([]ssh.AuthMetho
 		return nil
 	}
 
-	addKey := func(path string, required bool) error {
-		signer, err := loadPrivateKey(path, p.ID, store)
+	addKey := func(path string, passKey string, required bool) error {
+		signer, err := loadPrivateKeyWithKey(path, passKey, store)
 		if err != nil {
 			if required {
 				return err
@@ -416,8 +432,30 @@ func buildAuthMethods(p sshprofile.Profile, store secret.Store) ([]ssh.AuthMetho
 		return nil
 	}
 
-	addPassword := func(required bool) error {
-		pw, err := store.Get(secret.PasswordKey(p.ID))
+	addInlineKey := func(identID string, required bool) error {
+		pemStr, err := store.Get(secret.IdentityPrivateKeyKey(identID))
+		if err != nil {
+			if errors.Is(err, secret.ErrNotFound) {
+				if required {
+					return errors.New("no private key stored in identity")
+				}
+				return nil
+			}
+			return err
+		}
+		signer, err := parsePrivateKeyWithSecret([]byte(pemStr), "identity "+identID, secret.IdentityPassphraseKey(identID), store)
+		if err != nil {
+			if required {
+				return err
+			}
+			return nil
+		}
+		appendSigner(signer)
+		return nil
+	}
+
+	addPasswordKey := func(pwKey string, required bool) error {
+		pw, err := store.Get(pwKey)
 		if err != nil {
 			if errors.Is(err, secret.ErrNotFound) {
 				if required {
@@ -431,53 +469,85 @@ func buildAuthMethods(p sshprofile.Profile, store secret.Store) ([]ssh.AuthMetho
 		return nil
 	}
 
+	// If a reusable Identity is bound to the profile, use its credentials first.
+	if ident != nil {
+		switch ident.Kind {
+		case sshprofile.IdentityPassword:
+			if err := addPasswordKey(secret.IdentityPasswordKey(ident.ID), true); err != nil {
+				return nil, closers, effUser, err
+			}
+		case sshprofile.IdentityKey:
+			loaded := false
+			if ident.HasInlineKey {
+				if err := addInlineKey(ident.ID, true); err != nil {
+					return nil, closers, effUser, err
+				}
+				loaded = true
+			}
+			if ident.KeyPath != "" {
+				if err := addKey(ident.KeyPath, secret.IdentityPassphraseKey(ident.ID), !loaded); err != nil {
+					return nil, closers, effUser, err
+				}
+				loaded = true
+			}
+			if !loaded {
+				return nil, closers, effUser, fmt.Errorf("identity %q has no private key", ident.Name)
+			}
+		}
+		if len(signers) > 0 {
+			methods = append([]ssh.AuthMethod{ssh.PublicKeys(signers...)}, methods...)
+		}
+		return methods, closers, effUser, nil
+	}
+
 	switch p.Auth {
 	case sshprofile.AuthPassword:
-		if err := addPassword(true); err != nil {
-			return nil, closers, err
+		if err := addPasswordKey(secret.PasswordKey(p.ID), true); err != nil {
+			return nil, closers, effUser, err
 		}
 	case sshprofile.AuthKey:
 		if p.KeyPath != "" {
-			if err := addKey(p.KeyPath, true); err != nil {
-				return nil, closers, err
+			if err := addKey(p.KeyPath, secret.PassphraseKey(p.ID), true); err != nil {
+				return nil, closers, effUser, err
 			}
 		} else {
 			for _, def := range defaultKeyPaths() {
-				_ = addKey(def, false)
+				_ = addKey(def, secret.PassphraseKey(p.ID), false)
 			}
 			if len(signers) == 0 {
-				return nil, closers, errors.New("no private key configured or found in ~/.ssh")
+				return nil, closers, effUser, errors.New("no private key configured or found in ~/.ssh")
 			}
 		}
 	case sshprofile.AuthAgent:
 		if err := addAgent(true); err != nil {
-			return nil, closers, err
+			return nil, closers, effUser, err
 		}
 	default: // AuthAuto
 		if p.KeyPath != "" {
-			if err := addKey(p.KeyPath, true); err != nil {
-				return nil, closers, err
+			if err := addKey(p.KeyPath, secret.PassphraseKey(p.ID), true); err != nil {
+				return nil, closers, effUser, err
 			}
 		} else {
 			for _, def := range defaultKeyPaths() {
-				_ = addKey(def, false)
+				_ = addKey(def, secret.PassphraseKey(p.ID), false)
 			}
 		}
 		_ = addAgent(false)
-		if err := addPassword(false); err != nil {
-			return nil, closers, err
+		if err := addPasswordKey(secret.PasswordKey(p.ID), false); err != nil {
+			return nil, closers, effUser, err
 		}
 	}
 
 	if len(signers) > 0 {
 		methods = append([]ssh.AuthMethod{ssh.PublicKeys(signers...)}, methods...)
 	}
-	return methods, closers, nil
+	return methods, closers, effUser, nil
 }
 
-// passwordKeyboardInteractive answers standard PAM password challenges once
-// per connection attempt so servers with PasswordAuthentication=no still
-// support saved-password auto-login.
+// passwordKeyboardInteractive answers standard PAM password challenges (both
+// English and Chinese prompts such as EulerOS / bastion servers) once per
+// connection attempt so servers with PasswordAuthentication=no still support
+// saved-password auto-login.
 func passwordKeyboardInteractive(password string) ssh.AuthMethod {
 	attempts := 0
 	return ssh.KeyboardInteractive(func(user, instruction string, questions []string, echos []bool) ([]string, error) {
@@ -491,7 +561,12 @@ func passwordKeyboardInteractive(password string) ssh.AuthMethod {
 		answers := make([]string, len(questions))
 		for i, q := range questions {
 			low := strings.ToLower(q)
-			if i < len(echos) && !echos[i] && (strings.Contains(low, "password") || strings.Contains(low, "passcode") || strings.Contains(low, "passphrase") || len(questions) == 1) {
+			isPassPrompt := strings.Contains(low, "password") ||
+				strings.Contains(low, "passcode") ||
+				strings.Contains(low, "passphrase") ||
+				strings.Contains(q, "密码") ||
+				strings.Contains(q, "口令")
+			if i < len(echos) && !echos[i] && (isPassPrompt || len(questions) == 1) {
 				answers[i] = password
 			}
 		}
@@ -499,29 +574,33 @@ func passwordKeyboardInteractive(password string) ssh.AuthMethod {
 	})
 }
 
-func loadPrivateKey(keyPath, profileID string, store secret.Store) (ssh.Signer, error) {
+func loadPrivateKeyWithKey(keyPath, passphraseKey string, store secret.Store) (ssh.Signer, error) {
 	full := expandHomePath(keyPath)
 	raw, err := os.ReadFile(full)
 	if err != nil {
 		return nil, fmt.Errorf("reading key %s: %w", keyPath, err)
 	}
+	return parsePrivateKeyWithSecret(raw, keyPath, passphraseKey, store)
+}
+
+func parsePrivateKeyWithSecret(raw []byte, label, passphraseKey string, store secret.Store) (ssh.Signer, error) {
 	signer, err := ssh.ParsePrivateKey(raw)
 	if err == nil {
 		return signer, nil
 	}
 	var passErr *ssh.PassphraseMissingError
 	if errors.As(err, &passErr) {
-		pass, serr := store.Get(secret.PassphraseKey(profileID))
+		pass, serr := store.Get(passphraseKey)
 		if serr != nil {
-			return nil, fmt.Errorf("key %s requires a passphrase (save it in profile settings)", keyPath)
+			return nil, fmt.Errorf("key %s requires a passphrase (save it in settings)", label)
 		}
 		signer, err = ssh.ParsePrivateKeyWithPassphrase(raw, []byte(pass))
 		if err != nil {
-			return nil, fmt.Errorf("decrypting key %s: %w", keyPath, err)
+			return nil, fmt.Errorf("decrypting key %s: %w", label, err)
 		}
 		return signer, nil
 	}
-	return nil, fmt.Errorf("parsing key %s: %w", keyPath, err)
+	return nil, fmt.Errorf("parsing key %s: %w", label, err)
 }
 
 func defaultKeyPaths() []string {

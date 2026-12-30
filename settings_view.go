@@ -90,6 +90,8 @@ type settingsState struct {
 	host            hostDraft                  // the Hosts page's form
 	hostEdit        hostDraft                  // a host's, as the user edits it
 	ssh             sshDraft                   // the SSH Servers page's form and tests
+	sshExtras       sshExtrasState             // Identities, Snippets, Port Forwards, Backup
+	mcp             mcpUIState                 // Settings › Agents MCP policy and activity log
 	tailnet         tailnetLook                // this machine on the tailnet, for the Hosts page
 	confirm         *confirmation              // a question, asked in this window
 	// preview is the Terminal page's sample terminal, made once
@@ -1404,6 +1406,7 @@ func (a *App) agentsPage(c *ui.Context, pal *palette) {
 	})
 	settingsGroup(c, pal, locales.SetProgramStatus(), locales.SetProgramStatusDetail(), nil)
 	codeBlock(c, pal, "kova report working \"Deploying\" --progress 40\nkova report blocked \"Approve the migration?\" --kind permission\nkova report done \"Deployed\"")
+	a.mcpSettingsSection(c, pal)
 }
 
 // docLink opens a page of Kero's documentation in the browser: the

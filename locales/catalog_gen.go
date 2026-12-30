@@ -8204,6 +8204,248 @@ func (msgs Messages) SshMonitorRetry() string {
 	return Catalog.Format(msgs.locale, "sshMonitorRetry", nil)
 }
 
+// SshMonitorGpu says "GPU"
+// in the language the app shows.
+func SshMonitorGpu() string { return In(i18n.Locale()).SshMonitorGpu() }
+
+// SshMonitorGpu says "GPU"
+// in the language of msgs.
+func (msgs Messages) SshMonitorGpu() string {
+	return Catalog.Format(msgs.locale, "sshMonitorGpu", nil)
+}
+
+// SshMonitorDocker says "Docker Containers"
+// in the language the app shows.
+func SshMonitorDocker() string { return In(i18n.Locale()).SshMonitorDocker() }
+
+// SshMonitorDocker says "Docker Containers"
+// in the language of msgs.
+func (msgs Messages) SshMonitorDocker() string {
+	return Catalog.Format(msgs.locale, "sshMonitorDocker", nil)
+}
+
+// SshMonitorDockerDenied says "Docker permission denied (add user to docker group)"
+// in the language the app shows.
+func SshMonitorDockerDenied() string { return In(i18n.Locale()).SshMonitorDockerDenied() }
+
+// SshMonitorDockerDenied says "Docker permission denied (add user to docker group)"
+// in the language of msgs.
+func (msgs Messages) SshMonitorDockerDenied() string {
+	return Catalog.Format(msgs.locale, "sshMonitorDockerDenied", nil)
+}
+
+// SshMonitorDockerStart says "Start"
+// in the language the app shows.
+func SshMonitorDockerStart() string { return In(i18n.Locale()).SshMonitorDockerStart() }
+
+// SshMonitorDockerStart says "Start"
+// in the language of msgs.
+func (msgs Messages) SshMonitorDockerStart() string {
+	return Catalog.Format(msgs.locale, "sshMonitorDockerStart", nil)
+}
+
+// SshMonitorDockerStop says "Stop"
+// in the language the app shows.
+func SshMonitorDockerStop() string { return In(i18n.Locale()).SshMonitorDockerStop() }
+
+// SshMonitorDockerStop says "Stop"
+// in the language of msgs.
+func (msgs Messages) SshMonitorDockerStop() string {
+	return Catalog.Format(msgs.locale, "sshMonitorDockerStop", nil)
+}
+
+// SshMonitorDockerRestart says "Restart"
+// in the language the app shows.
+func SshMonitorDockerRestart() string { return In(i18n.Locale()).SshMonitorDockerRestart() }
+
+// SshMonitorDockerRestart says "Restart"
+// in the language of msgs.
+func (msgs Messages) SshMonitorDockerRestart() string {
+	return Catalog.Format(msgs.locale, "sshMonitorDockerRestart", nil)
+}
+
+// SshMonitorDockerDone says "Container {name}: {action} completed"
+// in the language the app shows.
+func SshMonitorDockerDone(name string, action string) string {
+	return In(i18n.Locale()).SshMonitorDockerDone(name, action)
+}
+
+// SshMonitorDockerDone says "Container {name}: {action} completed"
+// in the language of msgs.
+func (msgs Messages) SshMonitorDockerDone(name string, action string) string {
+	return Catalog.Format(msgs.locale, "sshMonitorDockerDone", map[string]any{"name": name, "action": action})
+}
+
+// SshMonitorDockerFailed says "Docker {action} failed: {error}"
+// in the language the app shows.
+func SshMonitorDockerFailed(action string, error string) string {
+	return In(i18n.Locale()).SshMonitorDockerFailed(action, error)
+}
+
+// SshMonitorDockerFailed says "Docker {action} failed: {error}"
+// in the language of msgs.
+func (msgs Messages) SshMonitorDockerFailed(action string, error string) string {
+	return Catalog.Format(msgs.locale, "sshMonitorDockerFailed", map[string]any{"action": action, "error": error})
+}
+
+// SshMonitorKill says "Kill (SIGTERM)"
+// in the language the app shows.
+func SshMonitorKill() string { return In(i18n.Locale()).SshMonitorKill() }
+
+// SshMonitorKill says "Kill (SIGTERM)"
+// in the language of msgs.
+func (msgs Messages) SshMonitorKill() string {
+	return Catalog.Format(msgs.locale, "sshMonitorKill", nil)
+}
+
+// SshMonitorForceKill says "Force Kill (SIGKILL)"
+// in the language the app shows.
+func SshMonitorForceKill() string { return In(i18n.Locale()).SshMonitorForceKill() }
+
+// SshMonitorForceKill says "Force Kill (SIGKILL)"
+// in the language of msgs.
+func (msgs Messages) SshMonitorForceKill() string {
+	return Catalog.Format(msgs.locale, "sshMonitorForceKill", nil)
+}
+
+// SshMonitorKillTitle says "Terminate {name} (PID {pid})?"
+// in the language the app shows.
+func SshMonitorKillTitle(pid int, name string) string {
+	return In(i18n.Locale()).SshMonitorKillTitle(pid, name)
+}
+
+// SshMonitorKillTitle says "Terminate {name} (PID {pid})?"
+// in the language of msgs.
+func (msgs Messages) SshMonitorKillTitle(pid int, name string) string {
+	return Catalog.Format(msgs.locale, "sshMonitorKillTitle", map[string]any{"pid": pid, "name": name})
+}
+
+// SshMonitorKillDetail says "Sends {signal} to the remote process."
+// in the language the app shows.
+func SshMonitorKillDetail(signal string) string {
+	return In(i18n.Locale()).SshMonitorKillDetail(signal)
+}
+
+// SshMonitorKillDetail says "Sends {signal} to the remote process."
+// in the language of msgs.
+func (msgs Messages) SshMonitorKillDetail(signal string) string {
+	return Catalog.Format(msgs.locale, "sshMonitorKillDetail", map[string]any{"signal": signal})
+}
+
+// SshMonitorKillDone says "Sent {signal} to PID {pid}"
+// in the language the app shows.
+func SshMonitorKillDone(pid int, signal string) string {
+	return In(i18n.Locale()).SshMonitorKillDone(pid, signal)
+}
+
+// SshMonitorKillDone says "Sent {signal} to PID {pid}"
+// in the language of msgs.
+func (msgs Messages) SshMonitorKillDone(pid int, signal string) string {
+	return Catalog.Format(msgs.locale, "sshMonitorKillDone", map[string]any{"pid": pid, "signal": signal})
+}
+
+// SshMonitorKillFailed says "Failed to kill PID {pid}: {error}"
+// in the language the app shows.
+func SshMonitorKillFailed(pid int, error string) string {
+	return In(i18n.Locale()).SshMonitorKillFailed(pid, error)
+}
+
+// SshMonitorKillFailed says "Failed to kill PID {pid}: {error}"
+// in the language of msgs.
+func (msgs Messages) SshMonitorKillFailed(pid int, error string) string {
+	return Catalog.Format(msgs.locale, "sshMonitorKillFailed", map[string]any{"pid": pid, "error": error})
+}
+
+// SftpRetry says "Retry"
+// in the language the app shows.
+func SftpRetry() string { return In(i18n.Locale()).SftpRetry() }
+
+// SftpRetry says "Retry"
+// in the language of msgs.
+func (msgs Messages) SftpRetry() string {
+	return Catalog.Format(msgs.locale, "sftpRetry", nil)
+}
+
+// SftpDismiss says "Dismiss"
+// in the language the app shows.
+func SftpDismiss() string { return In(i18n.Locale()).SftpDismiss() }
+
+// SftpDismiss says "Dismiss"
+// in the language of msgs.
+func (msgs Messages) SftpDismiss() string {
+	return Catalog.Format(msgs.locale, "sftpDismiss", nil)
+}
+
+// SftpResumed says "Resumed"
+// in the language the app shows.
+func SftpResumed() string { return In(i18n.Locale()).SftpResumed() }
+
+// SftpResumed says "Resumed"
+// in the language of msgs.
+func (msgs Messages) SftpResumed() string {
+	return Catalog.Format(msgs.locale, "sftpResumed", nil)
+}
+
+// SftpTransferDoneTitle says "SFTP Transfer Complete"
+// in the language the app shows.
+func SftpTransferDoneTitle() string { return In(i18n.Locale()).SftpTransferDoneTitle() }
+
+// SftpTransferDoneTitle says "SFTP Transfer Complete"
+// in the language of msgs.
+func (msgs Messages) SftpTransferDoneTitle() string {
+	return Catalog.Format(msgs.locale, "sftpTransferDoneTitle", nil)
+}
+
+// SftpBack says "Back"
+// in the language the app shows.
+func SftpBack() string { return In(i18n.Locale()).SftpBack() }
+
+// SftpBack says "Back"
+// in the language of msgs.
+func (msgs Messages) SftpBack() string {
+	return Catalog.Format(msgs.locale, "sftpBack", nil)
+}
+
+// SftpForward says "Forward"
+// in the language the app shows.
+func SftpForward() string { return In(i18n.Locale()).SftpForward() }
+
+// SftpForward says "Forward"
+// in the language of msgs.
+func (msgs Messages) SftpForward() string {
+	return Catalog.Format(msgs.locale, "sftpForward", nil)
+}
+
+// SftpFilterPlaceholder says "Filter…"
+// in the language the app shows.
+func SftpFilterPlaceholder() string { return In(i18n.Locale()).SftpFilterPlaceholder() }
+
+// SftpFilterPlaceholder says "Filter…"
+// in the language of msgs.
+func (msgs Messages) SftpFilterPlaceholder() string {
+	return Catalog.Format(msgs.locale, "sftpFilterPlaceholder", nil)
+}
+
+// SftpCopyRemote says "Copy"
+// in the language the app shows.
+func SftpCopyRemote() string { return In(i18n.Locale()).SftpCopyRemote() }
+
+// SftpCopyRemote says "Copy"
+// in the language of msgs.
+func (msgs Messages) SftpCopyRemote() string {
+	return Catalog.Format(msgs.locale, "sftpCopyRemote", nil)
+}
+
+// SftpCopiedRemote says "Copied {n} item(s) between servers"
+// in the language the app shows.
+func SftpCopiedRemote(n int) string { return In(i18n.Locale()).SftpCopiedRemote(n) }
+
+// SftpCopiedRemote says "Copied {n} item(s) between servers"
+// in the language of msgs.
+func (msgs Messages) SftpCopiedRemote(n int) string {
+	return Catalog.Format(msgs.locale, "sftpCopiedRemote", map[string]any{"n": n})
+}
+
 // PaletteSshServers says "SSH Servers"
 // in the language the app shows.
 func PaletteSshServers() string { return In(i18n.Locale()).PaletteSshServers() }
@@ -8212,4 +8454,978 @@ func PaletteSshServers() string { return In(i18n.Locale()).PaletteSshServers() }
 // in the language of msgs.
 func (msgs Messages) PaletteSshServers() string {
 	return Catalog.Format(msgs.locale, "paletteSshServers", nil)
+}
+
+// SshTabServers says "Servers"
+// in the language the app shows.
+func SshTabServers() string { return In(i18n.Locale()).SshTabServers() }
+
+// SshTabServers says "Servers"
+// in the language of msgs.
+func (msgs Messages) SshTabServers() string {
+	return Catalog.Format(msgs.locale, "sshTabServers", nil)
+}
+
+// SshTabIdentities says "Identities"
+// in the language the app shows.
+func SshTabIdentities() string { return In(i18n.Locale()).SshTabIdentities() }
+
+// SshTabIdentities says "Identities"
+// in the language of msgs.
+func (msgs Messages) SshTabIdentities() string {
+	return Catalog.Format(msgs.locale, "sshTabIdentities", nil)
+}
+
+// SshTabSnippets says "Snippets"
+// in the language the app shows.
+func SshTabSnippets() string { return In(i18n.Locale()).SshTabSnippets() }
+
+// SshTabSnippets says "Snippets"
+// in the language of msgs.
+func (msgs Messages) SshTabSnippets() string {
+	return Catalog.Format(msgs.locale, "sshTabSnippets", nil)
+}
+
+// SshTabForwards says "Port Forwards"
+// in the language the app shows.
+func SshTabForwards() string { return In(i18n.Locale()).SshTabForwards() }
+
+// SshTabForwards says "Port Forwards"
+// in the language of msgs.
+func (msgs Messages) SshTabForwards() string {
+	return Catalog.Format(msgs.locale, "sshTabForwards", nil)
+}
+
+// SshTabBackup says "Backup"
+// in the language the app shows.
+func SshTabBackup() string { return In(i18n.Locale()).SshTabBackup() }
+
+// SshTabBackup says "Backup"
+// in the language of msgs.
+func (msgs Messages) SshTabBackup() string {
+	return Catalog.Format(msgs.locale, "sshTabBackup", nil)
+}
+
+// SshIdUseProfile says "Use server's own credentials"
+// in the language the app shows.
+func SshIdUseProfile() string { return In(i18n.Locale()).SshIdUseProfile() }
+
+// SshIdUseProfile says "Use server's own credentials"
+// in the language of msgs.
+func (msgs Messages) SshIdUseProfile() string {
+	return Catalog.Format(msgs.locale, "sshIdUseProfile", nil)
+}
+
+// SshIdAdd says "New Identity"
+// in the language the app shows.
+func SshIdAdd() string { return In(i18n.Locale()).SshIdAdd() }
+
+// SshIdAdd says "New Identity"
+// in the language of msgs.
+func (msgs Messages) SshIdAdd() string {
+	return Catalog.Format(msgs.locale, "sshIdAdd", nil)
+}
+
+// SshIdEdit says "Edit Identity"
+// in the language the app shows.
+func SshIdEdit() string { return In(i18n.Locale()).SshIdEdit() }
+
+// SshIdEdit says "Edit Identity"
+// in the language of msgs.
+func (msgs Messages) SshIdEdit() string {
+	return Catalog.Format(msgs.locale, "sshIdEdit", nil)
+}
+
+// SshIdDetail says "Reusable SSH keys and passwords shared across servers. Secrets stay in your OS keychain."
+// in the language the app shows.
+func SshIdDetail() string { return In(i18n.Locale()).SshIdDetail() }
+
+// SshIdDetail says "Reusable SSH keys and passwords shared across servers. Secrets stay in your OS keychain."
+// in the language of msgs.
+func (msgs Messages) SshIdDetail() string {
+	return Catalog.Format(msgs.locale, "sshIdDetail", nil)
+}
+
+// SshIdNone says "No identities yet"
+// in the language the app shows.
+func SshIdNone() string { return In(i18n.Locale()).SshIdNone() }
+
+// SshIdNone says "No identities yet"
+// in the language of msgs.
+func (msgs Messages) SshIdNone() string {
+	return Catalog.Format(msgs.locale, "sshIdNone", nil)
+}
+
+// SshIdNoneDetail says "Create a reusable SSH key or password, or generate a new Ed25519 key pair in one click."
+// in the language the app shows.
+func SshIdNoneDetail() string { return In(i18n.Locale()).SshIdNoneDetail() }
+
+// SshIdNoneDetail says "Create a reusable SSH key or password, or generate a new Ed25519 key pair in one click."
+// in the language of msgs.
+func (msgs Messages) SshIdNoneDetail() string {
+	return Catalog.Format(msgs.locale, "sshIdNoneDetail", nil)
+}
+
+// SshIdNamePlaceholder says "Production Ed25519"
+// in the language the app shows.
+func SshIdNamePlaceholder() string { return In(i18n.Locale()).SshIdNamePlaceholder() }
+
+// SshIdNamePlaceholder says "Production Ed25519"
+// in the language of msgs.
+func (msgs Messages) SshIdNamePlaceholder() string {
+	return Catalog.Format(msgs.locale, "sshIdNamePlaceholder", nil)
+}
+
+// SshIdKind says "Type"
+// in the language the app shows.
+func SshIdKind() string { return In(i18n.Locale()).SshIdKind() }
+
+// SshIdKind says "Type"
+// in the language of msgs.
+func (msgs Messages) SshIdKind() string {
+	return Catalog.Format(msgs.locale, "sshIdKind", nil)
+}
+
+// SshIdGenerateKey says "Generate Ed25519"
+// in the language the app shows.
+func SshIdGenerateKey() string { return In(i18n.Locale()).SshIdGenerateKey() }
+
+// SshIdGenerateKey says "Generate Ed25519"
+// in the language of msgs.
+func (msgs Messages) SshIdGenerateKey() string {
+	return Catalog.Format(msgs.locale, "sshIdGenerateKey", nil)
+}
+
+// SshIdPrivateKey says "Private Key (PEM)"
+// in the language the app shows.
+func SshIdPrivateKey() string { return In(i18n.Locale()).SshIdPrivateKey() }
+
+// SshIdPrivateKey says "Private Key (PEM)"
+// in the language of msgs.
+func (msgs Messages) SshIdPrivateKey() string {
+	return Catalog.Format(msgs.locale, "sshIdPrivateKey", nil)
+}
+
+// SshIdPrivateKeyPlaceholder says "Paste OpenSSH/PEM private key, or generate one above"
+// in the language the app shows.
+func SshIdPrivateKeyPlaceholder() string { return In(i18n.Locale()).SshIdPrivateKeyPlaceholder() }
+
+// SshIdPrivateKeyPlaceholder says "Paste OpenSSH/PEM private key, or generate one above"
+// in the language of msgs.
+func (msgs Messages) SshIdPrivateKeyPlaceholder() string {
+	return Catalog.Format(msgs.locale, "sshIdPrivateKeyPlaceholder", nil)
+}
+
+// SshIdCopyPublicKey says "Copy Public Key"
+// in the language the app shows.
+func SshIdCopyPublicKey() string { return In(i18n.Locale()).SshIdCopyPublicKey() }
+
+// SshIdCopyPublicKey says "Copy Public Key"
+// in the language of msgs.
+func (msgs Messages) SshIdCopyPublicKey() string {
+	return Catalog.Format(msgs.locale, "sshIdCopyPublicKey", nil)
+}
+
+// SshIdPublicKeyCopied says "Public key copied to clipboard"
+// in the language the app shows.
+func SshIdPublicKeyCopied() string { return In(i18n.Locale()).SshIdPublicKeyCopied() }
+
+// SshIdPublicKeyCopied says "Public key copied to clipboard"
+// in the language of msgs.
+func (msgs Messages) SshIdPublicKeyCopied() string {
+	return Catalog.Format(msgs.locale, "sshIdPublicKeyCopied", nil)
+}
+
+// SshSnippetAdd says "New Snippet"
+// in the language the app shows.
+func SshSnippetAdd() string { return In(i18n.Locale()).SshSnippetAdd() }
+
+// SshSnippetAdd says "New Snippet"
+// in the language of msgs.
+func (msgs Messages) SshSnippetAdd() string {
+	return Catalog.Format(msgs.locale, "sshSnippetAdd", nil)
+}
+
+// SshSnippetEdit says "Edit Snippet"
+// in the language the app shows.
+func SshSnippetEdit() string { return In(i18n.Locale()).SshSnippetEdit() }
+
+// SshSnippetEdit says "Edit Snippet"
+// in the language of msgs.
+func (msgs Messages) SshSnippetEdit() string {
+	return Catalog.Format(msgs.locale, "sshSnippetEdit", nil)
+}
+
+// SshSnippetDetail says "Saved commands you can send to the active SSH pane or execute across multiple servers in parallel."
+// in the language the app shows.
+func SshSnippetDetail() string { return In(i18n.Locale()).SshSnippetDetail() }
+
+// SshSnippetDetail says "Saved commands you can send to the active SSH pane or execute across multiple servers in parallel."
+// in the language of msgs.
+func (msgs Messages) SshSnippetDetail() string {
+	return Catalog.Format(msgs.locale, "sshSnippetDetail", nil)
+}
+
+// SshSnippetNone says "No snippets yet"
+// in the language the app shows.
+func SshSnippetNone() string { return In(i18n.Locale()).SshSnippetNone() }
+
+// SshSnippetNone says "No snippets yet"
+// in the language of msgs.
+func (msgs Messages) SshSnippetNone() string {
+	return Catalog.Format(msgs.locale, "sshSnippetNone", nil)
+}
+
+// SshSnippetNoneDetail says "Save frequent diagnostic or deployment commands for quick reuse."
+// in the language the app shows.
+func SshSnippetNoneDetail() string { return In(i18n.Locale()).SshSnippetNoneDetail() }
+
+// SshSnippetNoneDetail says "Save frequent diagnostic or deployment commands for quick reuse."
+// in the language of msgs.
+func (msgs Messages) SshSnippetNoneDetail() string {
+	return Catalog.Format(msgs.locale, "sshSnippetNoneDetail", nil)
+}
+
+// SshSnippetNamePlaceholder says "Check Disk & Memory"
+// in the language the app shows.
+func SshSnippetNamePlaceholder() string { return In(i18n.Locale()).SshSnippetNamePlaceholder() }
+
+// SshSnippetNamePlaceholder says "Check Disk & Memory"
+// in the language of msgs.
+func (msgs Messages) SshSnippetNamePlaceholder() string {
+	return Catalog.Format(msgs.locale, "sshSnippetNamePlaceholder", nil)
+}
+
+// SshSnippetCommand says "Command"
+// in the language the app shows.
+func SshSnippetCommand() string { return In(i18n.Locale()).SshSnippetCommand() }
+
+// SshSnippetCommand says "Command"
+// in the language of msgs.
+func (msgs Messages) SshSnippetCommand() string {
+	return Catalog.Format(msgs.locale, "sshSnippetCommand", nil)
+}
+
+// SshSnippetCmdPlaceholder says "df -h && free -h"
+// in the language the app shows.
+func SshSnippetCmdPlaceholder() string { return In(i18n.Locale()).SshSnippetCmdPlaceholder() }
+
+// SshSnippetCmdPlaceholder says "df -h && free -h"
+// in the language of msgs.
+func (msgs Messages) SshSnippetCmdPlaceholder() string {
+	return Catalog.Format(msgs.locale, "sshSnippetCmdPlaceholder", nil)
+}
+
+// SshSnippetDesc says "Description"
+// in the language the app shows.
+func SshSnippetDesc() string { return In(i18n.Locale()).SshSnippetDesc() }
+
+// SshSnippetDesc says "Description"
+// in the language of msgs.
+func (msgs Messages) SshSnippetDesc() string {
+	return Catalog.Format(msgs.locale, "sshSnippetDesc", nil)
+}
+
+// SshSnippetSendActive says "Send to active SSH pane"
+// in the language the app shows.
+func SshSnippetSendActive() string { return In(i18n.Locale()).SshSnippetSendActive() }
+
+// SshSnippetSendActive says "Send to active SSH pane"
+// in the language of msgs.
+func (msgs Messages) SshSnippetSendActive() string {
+	return Catalog.Format(msgs.locale, "sshSnippetSendActive", nil)
+}
+
+// SshBatchTitle says "Batch Execution"
+// in the language the app shows.
+func SshBatchTitle() string { return In(i18n.Locale()).SshBatchTitle() }
+
+// SshBatchTitle says "Batch Execution"
+// in the language of msgs.
+func (msgs Messages) SshBatchTitle() string {
+	return Catalog.Format(msgs.locale, "sshBatchTitle", nil)
+}
+
+// SshBatchDetail says "Run a command concurrently across selected SSH servers and compare exit codes and output."
+// in the language the app shows.
+func SshBatchDetail() string { return In(i18n.Locale()).SshBatchDetail() }
+
+// SshBatchDetail says "Run a command concurrently across selected SSH servers and compare exit codes and output."
+// in the language of msgs.
+func (msgs Messages) SshBatchDetail() string {
+	return Catalog.Format(msgs.locale, "sshBatchDetail", nil)
+}
+
+// SshBatchTargets says "Target Servers"
+// in the language the app shows.
+func SshBatchTargets() string { return In(i18n.Locale()).SshBatchTargets() }
+
+// SshBatchTargets says "Target Servers"
+// in the language of msgs.
+func (msgs Messages) SshBatchTargets() string {
+	return Catalog.Format(msgs.locale, "sshBatchTargets", nil)
+}
+
+// SshBatchSelectAll says "Select All"
+// in the language the app shows.
+func SshBatchSelectAll() string { return In(i18n.Locale()).SshBatchSelectAll() }
+
+// SshBatchSelectAll says "Select All"
+// in the language of msgs.
+func (msgs Messages) SshBatchSelectAll() string {
+	return Catalog.Format(msgs.locale, "sshBatchSelectAll", nil)
+}
+
+// SshBatchClear says "Clear"
+// in the language the app shows.
+func SshBatchClear() string { return In(i18n.Locale()).SshBatchClear() }
+
+// SshBatchClear says "Clear"
+// in the language of msgs.
+func (msgs Messages) SshBatchClear() string {
+	return Catalog.Format(msgs.locale, "sshBatchClear", nil)
+}
+
+// SshBatchRun says "Run Batch"
+// in the language the app shows.
+func SshBatchRun() string { return In(i18n.Locale()).SshBatchRun() }
+
+// SshBatchRun says "Run Batch"
+// in the language of msgs.
+func (msgs Messages) SshBatchRun() string {
+	return Catalog.Format(msgs.locale, "sshBatchRun", nil)
+}
+
+// SshBatchNeedInput says "Enter a command and select at least one server."
+// in the language the app shows.
+func SshBatchNeedInput() string { return In(i18n.Locale()).SshBatchNeedInput() }
+
+// SshBatchNeedInput says "Enter a command and select at least one server."
+// in the language of msgs.
+func (msgs Messages) SshBatchNeedInput() string {
+	return Catalog.Format(msgs.locale, "sshBatchNeedInput", nil)
+}
+
+// SshFwdAdd says "New Forward"
+// in the language the app shows.
+func SshFwdAdd() string { return In(i18n.Locale()).SshFwdAdd() }
+
+// SshFwdAdd says "New Forward"
+// in the language of msgs.
+func (msgs Messages) SshFwdAdd() string {
+	return Catalog.Format(msgs.locale, "sshFwdAdd", nil)
+}
+
+// SshFwdDetail says "Local (-L), Remote (-R), and Dynamic SOCKS5 (-D) tunnels over your SSH profiles."
+// in the language the app shows.
+func SshFwdDetail() string { return In(i18n.Locale()).SshFwdDetail() }
+
+// SshFwdDetail says "Local (-L), Remote (-R), and Dynamic SOCKS5 (-D) tunnels over your SSH profiles."
+// in the language of msgs.
+func (msgs Messages) SshFwdDetail() string {
+	return Catalog.Format(msgs.locale, "sshFwdDetail", nil)
+}
+
+// SshFwdNone says "No port forwards yet"
+// in the language the app shows.
+func SshFwdNone() string { return In(i18n.Locale()).SshFwdNone() }
+
+// SshFwdNone says "No port forwards yet"
+// in the language of msgs.
+func (msgs Messages) SshFwdNone() string {
+	return Catalog.Format(msgs.locale, "sshFwdNone", nil)
+}
+
+// SshFwdNoneDetail says "Forward remote databases, internal web dashboards, or route traffic via SOCKS5."
+// in the language the app shows.
+func SshFwdNoneDetail() string { return In(i18n.Locale()).SshFwdNoneDetail() }
+
+// SshFwdNoneDetail says "Forward remote databases, internal web dashboards, or route traffic via SOCKS5."
+// in the language of msgs.
+func (msgs Messages) SshFwdNoneDetail() string {
+	return Catalog.Format(msgs.locale, "sshFwdNoneDetail", nil)
+}
+
+// SshFwdKind says "Mode"
+// in the language the app shows.
+func SshFwdKind() string { return In(i18n.Locale()).SshFwdKind() }
+
+// SshFwdKind says "Mode"
+// in the language of msgs.
+func (msgs Messages) SshFwdKind() string {
+	return Catalog.Format(msgs.locale, "sshFwdKind", nil)
+}
+
+// SshFwdLocal says "Local (-L)"
+// in the language the app shows.
+func SshFwdLocal() string { return In(i18n.Locale()).SshFwdLocal() }
+
+// SshFwdLocal says "Local (-L)"
+// in the language of msgs.
+func (msgs Messages) SshFwdLocal() string {
+	return Catalog.Format(msgs.locale, "sshFwdLocal", nil)
+}
+
+// SshFwdRemote says "Remote (-R)"
+// in the language the app shows.
+func SshFwdRemote() string { return In(i18n.Locale()).SshFwdRemote() }
+
+// SshFwdRemote says "Remote (-R)"
+// in the language of msgs.
+func (msgs Messages) SshFwdRemote() string {
+	return Catalog.Format(msgs.locale, "sshFwdRemote", nil)
+}
+
+// SshFwdDynamic says "SOCKS5 (-D)"
+// in the language the app shows.
+func SshFwdDynamic() string { return In(i18n.Locale()).SshFwdDynamic() }
+
+// SshFwdDynamic says "SOCKS5 (-D)"
+// in the language of msgs.
+func (msgs Messages) SshFwdDynamic() string {
+	return Catalog.Format(msgs.locale, "sshFwdDynamic", nil)
+}
+
+// SshFwdServer says "SSH Server"
+// in the language the app shows.
+func SshFwdServer() string { return In(i18n.Locale()).SshFwdServer() }
+
+// SshFwdServer says "SSH Server"
+// in the language of msgs.
+func (msgs Messages) SshFwdServer() string {
+	return Catalog.Format(msgs.locale, "sshFwdServer", nil)
+}
+
+// SshFwdBindAddr says "Bind Address"
+// in the language the app shows.
+func SshFwdBindAddr() string { return In(i18n.Locale()).SshFwdBindAddr() }
+
+// SshFwdBindAddr says "Bind Address"
+// in the language of msgs.
+func (msgs Messages) SshFwdBindAddr() string {
+	return Catalog.Format(msgs.locale, "sshFwdBindAddr", nil)
+}
+
+// SshFwdLocalPort says "Local Port"
+// in the language the app shows.
+func SshFwdLocalPort() string { return In(i18n.Locale()).SshFwdLocalPort() }
+
+// SshFwdLocalPort says "Local Port"
+// in the language of msgs.
+func (msgs Messages) SshFwdLocalPort() string {
+	return Catalog.Format(msgs.locale, "sshFwdLocalPort", nil)
+}
+
+// SshFwdRemoteHost says "Target Host"
+// in the language the app shows.
+func SshFwdRemoteHost() string { return In(i18n.Locale()).SshFwdRemoteHost() }
+
+// SshFwdRemoteHost says "Target Host"
+// in the language of msgs.
+func (msgs Messages) SshFwdRemoteHost() string {
+	return Catalog.Format(msgs.locale, "sshFwdRemoteHost", nil)
+}
+
+// SshFwdRemotePort says "Target Port"
+// in the language the app shows.
+func SshFwdRemotePort() string { return In(i18n.Locale()).SshFwdRemotePort() }
+
+// SshFwdRemotePort says "Target Port"
+// in the language of msgs.
+func (msgs Messages) SshFwdRemotePort() string {
+	return Catalog.Format(msgs.locale, "sshFwdRemotePort", nil)
+}
+
+// SshFwdAutoStart says "Start automatically when connecting"
+// in the language the app shows.
+func SshFwdAutoStart() string { return In(i18n.Locale()).SshFwdAutoStart() }
+
+// SshFwdAutoStart says "Start automatically when connecting"
+// in the language of msgs.
+func (msgs Messages) SshFwdAutoStart() string {
+	return Catalog.Format(msgs.locale, "sshFwdAutoStart", nil)
+}
+
+// SshBackupExportTitle says "Export Backup"
+// in the language the app shows.
+func SshBackupExportTitle() string { return In(i18n.Locale()).SshBackupExportTitle() }
+
+// SshBackupExportTitle says "Export Backup"
+// in the language of msgs.
+func (msgs Messages) SshBackupExportTitle() string {
+	return Catalog.Format(msgs.locale, "sshBackupExportTitle", nil)
+}
+
+// SshBackupExportDetail says "Save servers, identities, snippets, and port forwards to a portable .kovabackup.json file. Adding a passphrase encryp…"
+// in the language the app shows.
+func SshBackupExportDetail() string { return In(i18n.Locale()).SshBackupExportDetail() }
+
+// SshBackupExportDetail says "Save servers, identities, snippets, and port forwards to a portable .kovabackup.json file. Adding a passphrase encryp…"
+// in the language of msgs.
+func (msgs Messages) SshBackupExportDetail() string {
+	return Catalog.Format(msgs.locale, "sshBackupExportDetail", nil)
+}
+
+// SshBackupIncludeSecrets says "Include Keychain Secrets"
+// in the language the app shows.
+func SshBackupIncludeSecrets() string { return In(i18n.Locale()).SshBackupIncludeSecrets() }
+
+// SshBackupIncludeSecrets says "Include Keychain Secrets"
+// in the language of msgs.
+func (msgs Messages) SshBackupIncludeSecrets() string {
+	return Catalog.Format(msgs.locale, "sshBackupIncludeSecrets", nil)
+}
+
+// SshBackupPassphrase says "Backup Passphrase"
+// in the language the app shows.
+func SshBackupPassphrase() string { return In(i18n.Locale()).SshBackupPassphrase() }
+
+// SshBackupPassphrase says "Backup Passphrase"
+// in the language of msgs.
+func (msgs Messages) SshBackupPassphrase() string {
+	return Catalog.Format(msgs.locale, "sshBackupPassphrase", nil)
+}
+
+// SshBackupPassphrasePlaceholder says "Required when including secrets"
+// in the language the app shows.
+func SshBackupPassphrasePlaceholder() string {
+	return In(i18n.Locale()).SshBackupPassphrasePlaceholder()
+}
+
+// SshBackupPassphrasePlaceholder says "Required when including secrets"
+// in the language of msgs.
+func (msgs Messages) SshBackupPassphrasePlaceholder() string {
+	return Catalog.Format(msgs.locale, "sshBackupPassphrasePlaceholder", nil)
+}
+
+// SshBackupExportBtn says "Export Backup…"
+// in the language the app shows.
+func SshBackupExportBtn() string { return In(i18n.Locale()).SshBackupExportBtn() }
+
+// SshBackupExportBtn says "Export Backup…"
+// in the language of msgs.
+func (msgs Messages) SshBackupExportBtn() string {
+	return Catalog.Format(msgs.locale, "sshBackupExportBtn", nil)
+}
+
+// SshBackupExported says "Backup exported"
+// in the language the app shows.
+func SshBackupExported() string { return In(i18n.Locale()).SshBackupExported() }
+
+// SshBackupExported says "Backup exported"
+// in the language of msgs.
+func (msgs Messages) SshBackupExported() string {
+	return Catalog.Format(msgs.locale, "sshBackupExported", nil)
+}
+
+// SshBackupNeedPassphrase says "A passphrase is required to export keychain secrets."
+// in the language the app shows.
+func SshBackupNeedPassphrase() string { return In(i18n.Locale()).SshBackupNeedPassphrase() }
+
+// SshBackupNeedPassphrase says "A passphrase is required to export keychain secrets."
+// in the language of msgs.
+func (msgs Messages) SshBackupNeedPassphrase() string {
+	return Catalog.Format(msgs.locale, "sshBackupNeedPassphrase", nil)
+}
+
+// SshBackupImportTitle says "Restore Backup"
+// in the language the app shows.
+func SshBackupImportTitle() string { return In(i18n.Locale()).SshBackupImportTitle() }
+
+// SshBackupImportTitle says "Restore Backup"
+// in the language of msgs.
+func (msgs Messages) SshBackupImportTitle() string {
+	return Catalog.Format(msgs.locale, "sshBackupImportTitle", nil)
+}
+
+// SshBackupImportDetail says "Inspect and selectively merge or replace SSH configuration from a .kovabackup.json file."
+// in the language the app shows.
+func SshBackupImportDetail() string { return In(i18n.Locale()).SshBackupImportDetail() }
+
+// SshBackupImportDetail says "Inspect and selectively merge or replace SSH configuration from a .kovabackup.json file."
+// in the language of msgs.
+func (msgs Messages) SshBackupImportDetail() string {
+	return Catalog.Format(msgs.locale, "sshBackupImportDetail", nil)
+}
+
+// SshBackupChooseFile says "Choose Backup File…"
+// in the language the app shows.
+func SshBackupChooseFile() string { return In(i18n.Locale()).SshBackupChooseFile() }
+
+// SshBackupChooseFile says "Choose Backup File…"
+// in the language of msgs.
+func (msgs Messages) SshBackupChooseFile() string {
+	return Catalog.Format(msgs.locale, "sshBackupChooseFile", nil)
+}
+
+// SshBackupUnlock says "Unlock"
+// in the language the app shows.
+func SshBackupUnlock() string { return In(i18n.Locale()).SshBackupUnlock() }
+
+// SshBackupUnlock says "Unlock"
+// in the language of msgs.
+func (msgs Messages) SshBackupUnlock() string {
+	return Catalog.Format(msgs.locale, "sshBackupUnlock", nil)
+}
+
+// SshBackupModeMerge says "Merge (keep existing)"
+// in the language the app shows.
+func SshBackupModeMerge() string { return In(i18n.Locale()).SshBackupModeMerge() }
+
+// SshBackupModeMerge says "Merge (keep existing)"
+// in the language of msgs.
+func (msgs Messages) SshBackupModeMerge() string {
+	return Catalog.Format(msgs.locale, "sshBackupModeMerge", nil)
+}
+
+// SshBackupModeReplace says "Replace selected categories"
+// in the language the app shows.
+func SshBackupModeReplace() string { return In(i18n.Locale()).SshBackupModeReplace() }
+
+// SshBackupModeReplace says "Replace selected categories"
+// in the language of msgs.
+func (msgs Messages) SshBackupModeReplace() string {
+	return Catalog.Format(msgs.locale, "sshBackupModeReplace", nil)
+}
+
+// SshBackupPreviewSummary says "Ready to import {items} item(s) ({secrets} secret(s))"
+// in the language the app shows.
+func SshBackupPreviewSummary(items int, secrets int) string {
+	return In(i18n.Locale()).SshBackupPreviewSummary(items, secrets)
+}
+
+// SshBackupPreviewSummary says "Ready to import {items} item(s) ({secrets} secret(s))"
+// in the language of msgs.
+func (msgs Messages) SshBackupPreviewSummary(items int, secrets int) string {
+	return Catalog.Format(msgs.locale, "sshBackupPreviewSummary", map[string]any{"items": items, "secrets": secrets})
+}
+
+// SshBackupApply says "Apply Restore"
+// in the language the app shows.
+func SshBackupApply() string { return In(i18n.Locale()).SshBackupApply() }
+
+// SshBackupApply says "Apply Restore"
+// in the language of msgs.
+func (msgs Messages) SshBackupApply() string {
+	return Catalog.Format(msgs.locale, "sshBackupApply", nil)
+}
+
+// SshBackupImported says "Restored {n} item(s)"
+// in the language the app shows.
+func SshBackupImported(n int) string { return In(i18n.Locale()).SshBackupImported(n) }
+
+// SshBackupImported says "Restored {n} item(s)"
+// in the language of msgs.
+func (msgs Messages) SshBackupImported(n int) string {
+	return Catalog.Format(msgs.locale, "sshBackupImported", map[string]any{"n": n})
+}
+
+// SshEncodingTitle says "Encoding"
+// in the language the app shows.
+func SshEncodingTitle() string { return In(i18n.Locale()).SshEncodingTitle() }
+
+// SshEncodingTitle says "Encoding"
+// in the language of msgs.
+func (msgs Messages) SshEncodingTitle() string {
+	return Catalog.Format(msgs.locale, "sshEncodingTitle", nil)
+}
+
+// SshEncodingSwitched says "Terminal encoding switched to {enc}"
+// in the language the app shows.
+func SshEncodingSwitched(enc string) string { return In(i18n.Locale()).SshEncodingSwitched(enc) }
+
+// SshEncodingSwitched says "Terminal encoding switched to {enc}"
+// in the language of msgs.
+func (msgs Messages) SshEncodingSwitched(enc string) string {
+	return Catalog.Format(msgs.locale, "sshEncodingSwitched", map[string]any{"enc": enc})
+}
+
+// SshLogStart says "Start Recording Session Log"
+// in the language the app shows.
+func SshLogStart() string { return In(i18n.Locale()).SshLogStart() }
+
+// SshLogStart says "Start Recording Session Log"
+// in the language of msgs.
+func (msgs Messages) SshLogStart() string {
+	return Catalog.Format(msgs.locale, "sshLogStart", nil)
+}
+
+// SshLogStop says "Stop Recording"
+// in the language the app shows.
+func SshLogStop() string { return In(i18n.Locale()).SshLogStop() }
+
+// SshLogStop says "Stop Recording"
+// in the language of msgs.
+func (msgs Messages) SshLogStop() string {
+	return Catalog.Format(msgs.locale, "sshLogStop", nil)
+}
+
+// SshLogStopTip says "Recording ANSI-stripped log to {path} — click to stop or reveal"
+// in the language the app shows.
+func SshLogStopTip(path string) string { return In(i18n.Locale()).SshLogStopTip(path) }
+
+// SshLogStopTip says "Recording ANSI-stripped log to {path} — click to stop or reveal"
+// in the language of msgs.
+func (msgs Messages) SshLogStopTip(path string) string {
+	return Catalog.Format(msgs.locale, "sshLogStopTip", map[string]any{"path": path})
+}
+
+// SshLogStarted says "Recording session log to {path}"
+// in the language the app shows.
+func SshLogStarted(path string) string { return In(i18n.Locale()).SshLogStarted(path) }
+
+// SshLogStarted says "Recording session log to {path}"
+// in the language of msgs.
+func (msgs Messages) SshLogStarted(path string) string {
+	return Catalog.Format(msgs.locale, "sshLogStarted", map[string]any{"path": path})
+}
+
+// SshLogStopped says "Saved session log to {path}"
+// in the language the app shows.
+func SshLogStopped(path string) string { return In(i18n.Locale()).SshLogStopped(path) }
+
+// SshLogStopped says "Saved session log to {path}"
+// in the language of msgs.
+func (msgs Messages) SshLogStopped(path string) string {
+	return Catalog.Format(msgs.locale, "sshLogStopped", map[string]any{"path": path})
+}
+
+// SshCmdsTitle says "History & Snippets"
+// in the language the app shows.
+func SshCmdsTitle() string { return In(i18n.Locale()).SshCmdsTitle() }
+
+// SshCmdsTitle says "History & Snippets"
+// in the language of msgs.
+func (msgs Messages) SshCmdsTitle() string {
+	return Catalog.Format(msgs.locale, "sshCmdsTitle", nil)
+}
+
+// SshCmdsPlaceholder says "Search command history and snippets…"
+// in the language the app shows.
+func SshCmdsPlaceholder() string { return In(i18n.Locale()).SshCmdsPlaceholder() }
+
+// SshCmdsPlaceholder says "Search command history and snippets…"
+// in the language of msgs.
+func (msgs Messages) SshCmdsPlaceholder() string {
+	return Catalog.Format(msgs.locale, "sshCmdsPlaceholder", nil)
+}
+
+// SshCmdsEmpty says "No matching commands or snippets"
+// in the language the app shows.
+func SshCmdsEmpty() string { return In(i18n.Locale()).SshCmdsEmpty() }
+
+// SshCmdsEmpty says "No matching commands or snippets"
+// in the language of msgs.
+func (msgs Messages) SshCmdsEmpty() string {
+	return Catalog.Format(msgs.locale, "sshCmdsEmpty", nil)
+}
+
+// SshCmdsInsert says "Insert"
+// in the language the app shows.
+func SshCmdsInsert() string { return In(i18n.Locale()).SshCmdsInsert() }
+
+// SshCmdsInsert says "Insert"
+// in the language of msgs.
+func (msgs Messages) SshCmdsInsert() string {
+	return Catalog.Format(msgs.locale, "sshCmdsInsert", nil)
+}
+
+// SshNoActiveSession says "No active SSH session to send to"
+// in the language the app shows.
+func SshNoActiveSession() string { return In(i18n.Locale()).SshNoActiveSession() }
+
+// SshNoActiveSession says "No active SSH session to send to"
+// in the language of msgs.
+func (msgs Messages) SshNoActiveSession() string {
+	return Catalog.Format(msgs.locale, "sshNoActiveSession", nil)
+}
+
+// McpSectionTitle says "Built-in MCP Server"
+// in the language the app shows.
+func McpSectionTitle() string { return In(i18n.Locale()).McpSectionTitle() }
+
+// McpSectionTitle says "Built-in MCP Server"
+// in the language of msgs.
+func (msgs Messages) McpSectionTitle() string {
+	return Catalog.Format(msgs.locale, "mcpSectionTitle", nil)
+}
+
+// McpSectionDetail says "Expose SSH hosts, command execution, file transfer, and system metrics to AI coding agents over stdio with secret-fre…"
+// in the language the app shows.
+func McpSectionDetail() string { return In(i18n.Locale()).McpSectionDetail() }
+
+// McpSectionDetail says "Expose SSH hosts, command execution, file transfer, and system metrics to AI coding agents over stdio with secret-fre…"
+// in the language of msgs.
+func (msgs Messages) McpSectionDetail() string {
+	return Catalog.Format(msgs.locale, "mcpSectionDetail", nil)
+}
+
+// McpEnableRow says "Enable MCP SSH tools"
+// in the language the app shows.
+func McpEnableRow() string { return In(i18n.Locale()).McpEnableRow() }
+
+// McpEnableRow says "Enable MCP SSH tools"
+// in the language of msgs.
+func (msgs Messages) McpEnableRow() string {
+	return Catalog.Format(msgs.locale, "mcpEnableRow", nil)
+}
+
+// McpEnableDetail says "Allow local agents running `kova mcp` to query hosts and request SSH actions."
+// in the language the app shows.
+func McpEnableDetail() string { return In(i18n.Locale()).McpEnableDetail() }
+
+// McpEnableDetail says "Allow local agents running `kova mcp` to query hosts and request SSH actions."
+// in the language of msgs.
+func (msgs Messages) McpEnableDetail() string {
+	return Catalog.Format(msgs.locale, "mcpEnableDetail", nil)
+}
+
+// McpApprovalTitle says "AI Agent SSH Approval"
+// in the language the app shows.
+func McpApprovalTitle() string { return In(i18n.Locale()).McpApprovalTitle() }
+
+// McpApprovalTitle says "AI Agent SSH Approval"
+// in the language of msgs.
+func (msgs Messages) McpApprovalTitle() string {
+	return Catalog.Format(msgs.locale, "mcpApprovalTitle", nil)
+}
+
+// McpApprovalTask says "Task: {task}"
+// in the language the app shows.
+func McpApprovalTask(task string) string { return In(i18n.Locale()).McpApprovalTask(task) }
+
+// McpApprovalTask says "Task: {task}"
+// in the language of msgs.
+func (msgs Messages) McpApprovalTask(task string) string {
+	return Catalog.Format(msgs.locale, "mcpApprovalTask", map[string]any{"task": task})
+}
+
+// McpRiskRead says "READ"
+// in the language the app shows.
+func McpRiskRead() string { return In(i18n.Locale()).McpRiskRead() }
+
+// McpRiskRead says "READ"
+// in the language of msgs.
+func (msgs Messages) McpRiskRead() string {
+	return Catalog.Format(msgs.locale, "mcpRiskRead", nil)
+}
+
+// McpRiskModify says "MODIFY"
+// in the language the app shows.
+func McpRiskModify() string { return In(i18n.Locale()).McpRiskModify() }
+
+// McpRiskModify says "MODIFY"
+// in the language of msgs.
+func (msgs Messages) McpRiskModify() string {
+	return Catalog.Format(msgs.locale, "mcpRiskModify", nil)
+}
+
+// McpRiskHigh says "HIGH RISK"
+// in the language the app shows.
+func McpRiskHigh() string { return In(i18n.Locale()).McpRiskHigh() }
+
+// McpRiskHigh says "HIGH RISK"
+// in the language of msgs.
+func (msgs Messages) McpRiskHigh() string {
+	return Catalog.Format(msgs.locale, "mcpRiskHigh", nil)
+}
+
+// McpDeny says "Deny"
+// in the language the app shows.
+func McpDeny() string { return In(i18n.Locale()).McpDeny() }
+
+// McpDeny says "Deny"
+// in the language of msgs.
+func (msgs Messages) McpDeny() string {
+	return Catalog.Format(msgs.locale, "mcpDeny", nil)
+}
+
+// McpAllowOnce says "Allow Once"
+// in the language the app shows.
+func McpAllowOnce() string { return In(i18n.Locale()).McpAllowOnce() }
+
+// McpAllowOnce says "Allow Once"
+// in the language of msgs.
+func (msgs Messages) McpAllowOnce() string {
+	return Catalog.Format(msgs.locale, "mcpAllowOnce", nil)
+}
+
+// McpAllowHour says "Allow 1 Hour"
+// in the language the app shows.
+func McpAllowHour() string { return In(i18n.Locale()).McpAllowHour() }
+
+// McpAllowHour says "Allow 1 Hour"
+// in the language of msgs.
+func (msgs Messages) McpAllowHour() string {
+	return Catalog.Format(msgs.locale, "mcpAllowHour", nil)
+}
+
+// McpAllowAlways says "Always Allow"
+// in the language the app shows.
+func McpAllowAlways() string { return In(i18n.Locale()).McpAllowAlways() }
+
+// McpAllowAlways says "Always Allow"
+// in the language of msgs.
+func (msgs Messages) McpAllowAlways() string {
+	return Catalog.Format(msgs.locale, "mcpAllowAlways", nil)
+}
+
+// McpAllowExpires says "Trusted for {mins} min remaining"
+// in the language the app shows.
+func McpAllowExpires(mins int) string { return In(i18n.Locale()).McpAllowExpires(mins) }
+
+// McpAllowExpires says "Trusted for {mins} min remaining"
+// in the language of msgs.
+func (msgs Messages) McpAllowExpires(mins int) string {
+	return Catalog.Format(msgs.locale, "mcpAllowExpires", map[string]any{"mins": mins})
+}
+
+// McpRevoke says "Revoke"
+// in the language the app shows.
+func McpRevoke() string { return In(i18n.Locale()).McpRevoke() }
+
+// McpRevoke says "Revoke"
+// in the language of msgs.
+func (msgs Messages) McpRevoke() string {
+	return Catalog.Format(msgs.locale, "mcpRevoke", nil)
+}
+
+// McpActivityTitle says "Agent Activity Audit Log"
+// in the language the app shows.
+func McpActivityTitle() string { return In(i18n.Locale()).McpActivityTitle() }
+
+// McpActivityTitle says "Agent Activity Audit Log"
+// in the language of msgs.
+func (msgs Messages) McpActivityTitle() string {
+	return Catalog.Format(msgs.locale, "mcpActivityTitle", nil)
+}
+
+// McpActivityDetail says "Persistent record of AI agent tool invocations, commands, approvals, and outcomes."
+// in the language the app shows.
+func McpActivityDetail() string { return In(i18n.Locale()).McpActivityDetail() }
+
+// McpActivityDetail says "Persistent record of AI agent tool invocations, commands, approvals, and outcomes."
+// in the language of msgs.
+func (msgs Messages) McpActivityDetail() string {
+	return Catalog.Format(msgs.locale, "mcpActivityDetail", nil)
+}
+
+// McpActivityAllServers says "All Servers"
+// in the language the app shows.
+func McpActivityAllServers() string { return In(i18n.Locale()).McpActivityAllServers() }
+
+// McpActivityAllServers says "All Servers"
+// in the language of msgs.
+func (msgs Messages) McpActivityAllServers() string {
+	return Catalog.Format(msgs.locale, "mcpActivityAllServers", nil)
+}
+
+// McpActivityEmpty says "No agent activity recorded yet"
+// in the language the app shows.
+func McpActivityEmpty() string { return In(i18n.Locale()).McpActivityEmpty() }
+
+// McpActivityEmpty says "No agent activity recorded yet"
+// in the language of msgs.
+func (msgs Messages) McpActivityEmpty() string {
+	return Catalog.Format(msgs.locale, "mcpActivityEmpty", nil)
 }

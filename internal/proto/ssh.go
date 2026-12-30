@@ -20,6 +20,12 @@ type SSHPane struct {
 	// HostKeyPrompt is populated when connecting to an unknown host key so
 	// the UI can prompt the user for TOFU confirmation.
 	HostKeyPrompt *SSHHostKeyPrompt `json:"hostKeyPrompt,omitempty"`
+	// Encoding is the active remote terminal character encoding ("" = UTF-8).
+	Encoding string `json:"encoding,omitempty"`
+	// Recording reports whether per-session terminal logging is active.
+	Recording bool `json:"recording,omitempty"`
+	// LogPath is the active or most recent session log file path.
+	LogPath string `json:"logPath,omitempty"`
 }
 
 // SSHHostKeyPrompt carries an unknown or changed host key's details for user
@@ -86,6 +92,18 @@ type SFTPDownloadParams struct {
 	Pane       string `json:"pane"`
 	RemotePath string `json:"remotePath"`
 	LocalPath  string `json:"localPath"`
+	Resume     bool   `json:"resume,omitempty"`
+}
+
+// SFTPCopyParams stream files or directories directly from one SSH pane to
+// another SSH pane (Remote ↔ Remote transfer).
+type SFTPCopyParams struct {
+	TransferID string   `json:"transferId,omitempty"`
+	SrcPane    string   `json:"srcPane"`
+	SrcPaths   []string `json:"srcPaths"`
+	DstPane    string   `json:"dstPane"`
+	DstDir     string   `json:"dstDir"`
+	Overwrite  bool     `json:"overwrite,omitempty"`
 }
 
 // SFTPCancelParams cancel an in-flight SFTP upload or download by ID.
@@ -106,6 +124,8 @@ type SFTPProgress struct {
 	BytesDone   int64   `json:"bytesDone"`
 	BytesTotal  int64   `json:"bytesTotal"`
 	SpeedBps    float64 `json:"speedBps,omitempty"`
+	Streams     int     `json:"streams,omitempty"`
+	Resumed     bool    `json:"resumed,omitempty"`
 	Done        bool    `json:"done,omitempty"`
 	Canceled    bool    `json:"canceled,omitempty"`
 	Error       string  `json:"error,omitempty"`
@@ -152,8 +172,190 @@ type SSHStats struct {
 	NetTxBytes uint64        `json:"netTxBytes,omitempty"`
 	NetRxRate  float64       `json:"netRxRate,omitempty"`
 	NetTxRate  float64       `json:"netTxRate,omitempty"`
-	NetIfaces  []SSHNetStat  `json:"netIfaces,omitempty"`
-	TopProcs   []SSHProcStat `json:"topProcs,omitempty"`
+	NetIfaces   []SSHNetStat       `json:"netIfaces,omitempty"`
+	TopProcs    []SSHProcStat      `json:"topProcs,omitempty"`
+	GPUs        []SSHGPUStat       `json:"gpus,omitempty"`
+	Containers  []SSHContainerStat `json:"containers,omitempty"`
+	DockerState string             `json:"dockerState,omitempty"` // "", "ok", "missing", "denied"
+}
+
+// SSHGPUStat describes one NVIDIA GPU reported by nvidia-smi.
+type SSHGPUStat struct {
+	Index      int     `json:"index"`
+	Name       string  `json:"name"`
+	UtilPct    float64 `json:"utilPct"`
+	MemUsedMB  float64 `json:"memUsedMB"`
+	MemTotalMB float64 `json:"memTotalMB"`
+	TempC      float64 `json:"tempC"`
+}
+
+// SSHContainerStat describes one Docker container on the remote host.
+type SSHContainerStat struct {
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	Image  string `json:"image"`
+	State  string `json:"state"`  // "running", "exited", "paused", ...
+	Status string `json:"status"` // "Up 3 days", "Exited (0) ..."
+	Ports  string `json:"ports,omitempty"`
+}
+
+// SSHProcKillParams send SIGTERM or SIGKILL to a process on an SSH host.
+type SSHProcKillParams struct {
+	Pane  string `json:"pane"`
+	PID   int    `json:"pid"`
+	Force bool   `json:"force,omitempty"`
+}
+
+// SSHDockerActionParams start, stop, or restart a Docker container over SSH.
+type SSHDockerActionParams struct {
+	Pane      string `json:"pane"`
+	Container string `json:"container"`
+	Action    string `json:"action"` // "start", "stop", "restart"
+}
+
+// SSHForwardParams identifies a saved port forward rule to start or stop.
+type SSHForwardParams struct {
+	ID string `json:"id"`
+}
+
+// SSHForwardStatus reports a port forward rule alongside its runtime state.
+type SSHForwardStatus struct {
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	ProfileID   string `json:"profileId"`
+	ProfileName string `json:"profileName,omitempty"`
+	Kind        string `json:"kind"`
+	BindAddr    string `json:"bindAddr"`
+	LocalPort   int    `json:"localPort"`
+	RemoteHost  string `json:"remoteHost,omitempty"`
+	RemotePort  int    `json:"remotePort,omitempty"`
+	AutoStart   bool   `json:"autoStart,omitempty"`
+	Running     bool   `json:"running"`
+	ListenAddr  string `json:"listenAddr,omitempty"`
+	ActiveConns int64  `json:"activeConns,omitempty"`
+	BytesIn     int64  `json:"bytesIn,omitempty"`
+	BytesOut    int64  `json:"bytesOut,omitempty"`
+	Error       string `json:"error,omitempty"`
+}
+
+// SSHExecParams runs a command or saved snippet across one or more SSH profiles.
+type SSHExecParams struct {
+	ProfileIDs     []string `json:"profileIds"`
+	Command        string   `json:"command,omitempty"`
+	SnippetID      string   `json:"snippetId,omitempty"`
+	TimeoutSec     int      `json:"timeoutSec,omitempty"`
+	Concurrency    int      `json:"concurrency,omitempty"`
+	MaxOutputBytes int      `json:"maxOutputBytes,omitempty"`
+}
+
+// SSHExecHostResult captures one host's output from ssh.exec.
+type SSHExecHostResult struct {
+	ProfileID  string `json:"profileId"`
+	Name       string `json:"name"`
+	Host       string `json:"host"`
+	ExitCode   int    `json:"exitCode"`
+	Stdout     string `json:"stdout,omitempty"`
+	Stderr     string `json:"stderr,omitempty"`
+	DurationMs int64  `json:"durationMs"`
+	Error      string `json:"error,omitempty"`
+}
+
+// SSHExecResult aggregates per-host results from ssh.exec.
+type SSHExecResult struct {
+	Results []SSHExecHostResult `json:"results"`
+}
+
+// SSHLogParams starts or stops per-session terminal logging for an SSH pane.
+type SSHLogParams struct {
+	Pane string `json:"pane"`
+	Path string `json:"path,omitempty"`
+}
+
+// SSHLogResult reports the resulting recording state and log file path.
+type SSHLogResult struct {
+	Recording bool   `json:"recording"`
+	Path      string `json:"path,omitempty"`
+}
+
+// SSHEncodingParams switches an active SSH pane's character encoding live.
+type SSHEncodingParams struct {
+	Pane     string `json:"pane"`
+	Encoding string `json:"encoding"`
+}
+
+// SSHHistoryParams queries per-server command history suggestions.
+type SSHHistoryParams struct {
+	ProfileID string `json:"profileId"`
+	Query     string `json:"query,omitempty"`
+	Limit     int    `json:"limit,omitempty"`
+}
+
+// SSHHistoryEntry is one ranked command suggestion for an SSH profile.
+type SSHHistoryEntry struct {
+	Command  string `json:"command"`
+	Count    int    `json:"count"`
+	LastUsed int64  `json:"lastUsed"`
+}
+
+// MCPApprovalRequest asks the desktop app to approve a gated MCP agent tool call.
+type MCPApprovalRequest struct {
+	ID        string   `json:"id"`
+	Agent     string   `json:"agent"`
+	Tool      string   `json:"tool"`
+	Task      string   `json:"task,omitempty"`
+	Targets   []string `json:"targets,omitempty"`
+	Command   string   `json:"command,omitempty"`
+	Detail    string   `json:"detail,omitempty"`
+	Risk      string   `json:"risk"` // "read", "modify", "high"
+	CreatedAt int64    `json:"createdAt"`
+}
+
+// MCPApprovalDecision delivers the user's decision for an MCPApprovalRequest.
+type MCPApprovalDecision struct {
+	ID       string `json:"id"`
+	Decision string `json:"decision"` // "allow_once", "allow_hour", "allow_always", "deny"
+}
+
+// MCPAllowedAgent represents a temporary or persistent agent allowlist entry.
+type MCPAllowedAgent struct {
+	Agent     string `json:"agent"`
+	Always    bool   `json:"always,omitempty"`
+	ExpiresAt int64  `json:"expiresAt,omitempty"`
+}
+
+// MCPPolicy summarizes the MCP server's enabled state and active agent grants.
+type MCPPolicy struct {
+	Enabled       bool              `json:"enabled"`
+	AllowedAgents []MCPAllowedAgent `json:"allowedAgents,omitempty"`
+}
+
+// MCPPolicyUpdateParams toggles MCP server access or revokes an allowed agent.
+type MCPPolicyUpdateParams struct {
+	Enabled     *bool  `json:"enabled,omitempty"`
+	RevokeAgent string `json:"revokeAgent,omitempty"`
+}
+
+// MCPActivityEntry records one agent action executed or logged on a server.
+type MCPActivityEntry struct {
+	ID          string `json:"id"`
+	Task        string `json:"task,omitempty"`
+	Agent       string `json:"agent"`
+	ProfileID   string `json:"profileId,omitempty"`
+	ProfileName string `json:"profileName,omitempty"`
+	Tool        string `json:"tool"`
+	Command     string `json:"command,omitempty"`
+	Risk        string `json:"risk,omitempty"`
+	Outcome     string `json:"outcome"` // "ok", "denied", "error", "logged"
+	ExitCode    int    `json:"exitCode,omitempty"`
+	Output      string `json:"output,omitempty"`
+	DurationMs  int64  `json:"durationMs,omitempty"`
+	Timestamp   int64  `json:"timestamp"`
+}
+
+// MCPActivityListParams filters recorded agent activity entries.
+type MCPActivityListParams struct {
+	ProfileID string `json:"profileId,omitempty"`
+	Limit     int    `json:"limit,omitempty"`
 }
 
 // SSHDiskStat describes one mounted remote filesystem's capacity and usage.

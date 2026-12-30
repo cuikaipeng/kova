@@ -154,6 +154,8 @@ Usage:
                                 top)
   kova skill setup|status|show|remove
                                 teach coding agents to use kova
+  kova mcp [--agent <name>]     run Kova's built-in SSH MCP server on stdio
+                                (connects over local kovad socket; zero TCP ports)
   kova clients [--json]         list who is connected to kovad
   kova hosts [ls] [--json]      the other machines Kova reaches
   kova hosts add <name> <address> [--remote-control]
@@ -341,6 +343,8 @@ func run(args []string, host string) error {
 		return w.Flush()
 	case "skill":
 		return skillCmd(args)
+	case "mcp":
+		return mcpCmd(args)
 	case "hook":
 		return hookCmd(args)
 	case "config":

@@ -29,18 +29,29 @@ type sftpRemoteDrag struct {
 	paths []string // full remote POSIX paths
 }
 
+type sftpLeftRemoteDrag struct {
+	pane  string   // left-pane SSH pane ID (for Remote <-> Remote)
+	paths []string // full remote POSIX paths
+}
+
 // dualFolderActionDelay suppresses flashing the header Upload/Download button
 // and selection badge during the first click of a folder double-click.
 const dualFolderActionDelay = 280 * time.Millisecond
 
 type sftpDualState struct {
-	open         map[string]bool // session ID -> Dual-Pane SFTP expanded
-	restoreRight map[string]bool // session ID -> re-open SFTP right sidebar on exit
-	showHidden   bool
+	open           map[string]bool   // session ID -> Dual-Pane SFTP expanded
+	restoreRight   map[string]bool   // session ID -> re-open SFTP right sidebar on exit
+	leftRemotePane map[string]string // session ID -> optional left-pane SSH pane ID ("" = Local)
+	leftSourceSess string            // session ID bound to leftSourceVal
+	leftSourceVal  string            // persistent popup binding for left pane source
+	showHidden     bool
 
 	localDir       string
 	localEdit      string
 	localEditKey   string
+	localFilter    string
+	localBack      []string
+	localFwd       []string
 	localEntries   []proto.FSEntry
 	localErr       string
 	localBusy      bool
@@ -62,6 +73,9 @@ type sftpDualRemote struct {
 	dir       string
 	edit      string
 	editKey   string
+	filter    string
+	back      []string
+	fwd       []string
 	entries   []proto.FSEntry
 	err       string
 	busy      bool
@@ -184,6 +198,10 @@ func (a *App) dualRemoteState(paneID, fallbackDir string) *sftpDualRemote {
 }
 
 func (a *App) setDualLocalDir(raw string) {
+	a.setDualLocalDirHist(raw, true)
+}
+
+func (a *App) setDualLocalDirHist(raw string, recordHistory bool) {
 	dir := strings.TrimSpace(raw)
 	if dir == "" || dir == "~" {
 		dir = proto.Home()
@@ -191,6 +209,10 @@ func (a *App) setDualLocalDir(raw string) {
 		dir = filepath.Join(proto.Home(), dir[2:])
 	}
 	dir = filepath.Clean(dir)
+	if recordHistory && a.sftpDual.localDir != "" && a.sftpDual.localDir != dir {
+		a.sftpDual.localBack = pushNavHistory(a.sftpDual.localBack, a.sftpDual.localDir)
+		a.sftpDual.localFwd = nil
+	}
 	a.sftpDual.localDir = dir
 	a.sftpDual.localEdit = proto.ShortDir(dir)
 	a.sftpDual.localEditKey = dir
@@ -201,12 +223,46 @@ func (a *App) setDualLocalDir(raw string) {
 	a.sftpDual.localGen++
 }
 
+func (a *App) dualLocalBack() {
+	n := len(a.sftpDual.localBack)
+	if n == 0 {
+		return
+	}
+	prev := a.sftpDual.localBack[n-1]
+	a.sftpDual.localBack = a.sftpDual.localBack[:n-1]
+	if a.sftpDual.localDir != "" {
+		a.sftpDual.localFwd = pushNavHistory(a.sftpDual.localFwd, a.sftpDual.localDir)
+	}
+	a.setDualLocalDirHist(prev, false)
+}
+
+func (a *App) dualLocalForward() {
+	n := len(a.sftpDual.localFwd)
+	if n == 0 {
+		return
+	}
+	next := a.sftpDual.localFwd[n-1]
+	a.sftpDual.localFwd = a.sftpDual.localFwd[:n-1]
+	if a.sftpDual.localDir != "" {
+		a.sftpDual.localBack = pushNavHistory(a.sftpDual.localBack, a.sftpDual.localDir)
+	}
+	a.setDualLocalDirHist(next, false)
+}
+
 func (a *App) setDualRemoteDir(paneID, raw string) {
+	a.setDualRemoteDirHist(paneID, raw, true, true)
+}
+
+func (a *App) setDualRemoteDirHist(paneID, raw string, recordHistory, syncSidebar bool) {
 	dir := strings.TrimSpace(raw)
 	if dir == "" {
 		dir = "~"
 	}
 	rem := a.dualRemoteState(paneID, dir)
+	if recordHistory && rem.dir != "" && rem.dir != dir {
+		rem.back = pushNavHistory(rem.back, rem.dir)
+		rem.fwd = nil
+	}
 	rem.dir = dir
 	rem.edit = dir
 	rem.editKey = dir
@@ -215,7 +271,75 @@ func (a *App) setDualRemoteDir(paneID, raw string) {
 	rem.actionAt = time.Time{}
 	rem.creating = false
 	rem.gen++
-	a.setSFTPRoot(paneID, dir)
+	if syncSidebar {
+		a.setSFTPRoot(paneID, dir)
+	}
+}
+
+func (a *App) dualRemoteBack(paneID string, syncSidebar bool) {
+	rem := a.sftpDual.remote[paneID]
+	if rem == nil || len(rem.back) == 0 {
+		return
+	}
+	n := len(rem.back)
+	prev := rem.back[n-1]
+	rem.back = rem.back[:n-1]
+	if rem.dir != "" {
+		rem.fwd = pushNavHistory(rem.fwd, rem.dir)
+	}
+	a.setDualRemoteDirHist(paneID, prev, false, syncSidebar)
+}
+
+func (a *App) dualRemoteForward(paneID string, syncSidebar bool) {
+	rem := a.sftpDual.remote[paneID]
+	if rem == nil || len(rem.fwd) == 0 {
+		return
+	}
+	n := len(rem.fwd)
+	next := rem.fwd[n-1]
+	rem.fwd = rem.fwd[:n-1]
+	if rem.dir != "" {
+		rem.back = pushNavHistory(rem.back, rem.dir)
+	}
+	a.setDualRemoteDirHist(paneID, next, false, syncSidebar)
+}
+
+func pushNavHistory(stack []string, dir string) []string {
+	if len(stack) > 0 && stack[len(stack)-1] == dir {
+		return stack
+	}
+	stack = append(stack, dir)
+	if len(stack) > 50 {
+		stack = stack[len(stack)-50:]
+	}
+	return stack
+}
+
+func filterDualEntries(entries []proto.FSEntry, query string) []proto.FSEntry {
+	q := strings.ToLower(strings.TrimSpace(query))
+	if q == "" {
+		return entries
+	}
+	out := make([]proto.FSEntry, 0, len(entries))
+	for _, e := range entries {
+		if strings.Contains(strings.ToLower(e.Name), q) {
+			out = append(out, e)
+		}
+	}
+	return out
+}
+
+func (a *App) otherConnectedSSHPanes(excludePaneID string) []*proto.Pane {
+	var out []*proto.Pane
+	for i := range a.st.Sessions {
+		for j := range a.st.Sessions[i].Panes {
+			p := &a.st.Sessions[i].Panes[j]
+			if p.ID != excludePaneID && p.IsSSH() && p.SSH.State == "connected" {
+				out = append(out, p)
+			}
+		}
+	}
+	return out
 }
 
 func (a *App) fetchDualLocal() {
@@ -421,6 +545,7 @@ func (a *App) sftpDualDownloadBatch(paneID string, remotePaths []string, targetL
 				Pane:       paneID,
 				RemotePath: j.remotePath,
 				LocalPath:  j.localPath,
+				Resume:     true,
 			}, &res)
 			isCanceled := err != nil && strings.Contains(err.Error(), "transfer canceled")
 			var cancelRemIDs []string
@@ -463,9 +588,13 @@ func (a *App) sftpDualDownloadBatch(paneID string, remotePaths []string, targetL
 			case finalErr != nil && finalSucceeded == 0:
 				a.toast(locales.SftpDownloadFailed(finalErr.Error()))
 			case totalJobs == 1 && finalSucceeded == 1:
-				a.toast(locales.SftpDownloaded(firstName))
+				msg := locales.SftpDownloaded(firstName)
+				a.toast(msg)
+				a.notifySFTPDone(msg)
 			case finalSucceeded > 0:
-				a.toast(locales.SftpDualDownloadedMany(finalSucceeded))
+				msg := locales.SftpDualDownloadedMany(finalSucceeded)
+				a.toast(msg)
+				a.notifySFTPDone(msg)
 			}
 		})
 	}()
@@ -486,8 +615,29 @@ func (a *App) sftpDualCard(c *ui.Context, pal *palette, bar ui.TitleBar, shown f
 	_, sftpRoot := a.filesRoot(s)
 	rem := a.dualRemoteState(p.ID, sftpRoot)
 
+	// Check whether the left pane is bound to another connected SSH pane (Remote <-> Remote).
+	var leftRemote *proto.Pane
+	var leftRemState *sftpDualRemote
+	if leftID := d.leftRemotePane[s.ID]; leftID != "" {
+		if lp := a.paneByID(leftID); lp != nil && lp.IsSSH() && lp.ID != p.ID {
+			leftRemote = lp
+			initDir := lp.WorkDir()
+			if initDir == "" {
+				initDir = lp.SSH.Home
+			}
+			leftRemState = a.dualRemoteState(lp.ID, initDir)
+			lh := a.hostOf(lp.ID)
+			if lp.SSH.State == "connected" && lh != nil && lh.cl != nil &&
+				!leftRemState.busy && (leftRemState.loadedDir != leftRemState.dir || leftRemState.loadedGen != leftRemState.gen || leftRemState.loadedHid != d.showHidden) {
+				a.fetchDualRemote(lh, lp.ID)
+			}
+		} else {
+			delete(d.leftRemotePane, s.ID)
+		}
+	}
+
 	// Trigger async directory listings whenever path, gen, or hidden filter changed.
-	if !d.localBusy && (d.localLoadedDir != d.localDir || d.localLoadedGen != d.localGen || d.localLoadedHid != d.showHidden) {
+	if leftRemote == nil && !d.localBusy && (d.localLoadedDir != d.localDir || d.localLoadedGen != d.localGen || d.localLoadedHid != d.showHidden) {
 		a.fetchDualLocal()
 	}
 	if p.SSH.State == "connected" && h != nil && h.cl != nil &&
@@ -500,19 +650,23 @@ func (a *App) sftpDualCard(c *ui.Context, pal *palette, bar ui.TitleBar, shown f
 		a.sftpDualHeader(c, pal, bar, shown, s, p)
 		ui.Box(c).Height(1).FillWidth().Background(pal.divider)
 
-		// Dual side-by-side panes: Local (left) | Remote (right).
+		// Dual side-by-side panes: Local or Remote A (left) | Remote B (right).
 		ui.Row(c.Key("dual-body")).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
 			ui.Column(c.Key("dual-local")).Grow(1).Basis(0).MinWidth(0).AlignItems(ui.Stretch).Children(func() {
-				a.sftpDualLocalPane(c, pal, p, rem)
+				if leftRemote != nil && leftRemState != nil {
+					a.sftpDualLeftRemotePane(c, pal, s, leftRemote, leftRemState, p, rem)
+				} else {
+					a.sftpDualLocalPane(c, pal, s, p, rem)
+				}
 			})
 			ui.Box(c).Width(1).Shrink(0).AlignSelf(ui.Stretch).Background(pal.divider)
 			ui.Column(c.Key("dual-remote")).Grow(1).Basis(0).MinWidth(0).AlignItems(ui.Stretch).Children(func() {
-				a.sftpDualRemotePane(c, pal, s, p, rem)
+				a.sftpDualRemotePane(c, pal, s, p, rem, leftRemote, leftRemState)
 			})
 		})
 
 		// Live transfer queue strip docked at the bottom when transfers are active.
-		a.sftpDualTransferBar(c, pal, p.ID)
+		a.sftpDualTransferBar(c, pal, p.ID, leftRemote)
 	})
 }
 
@@ -559,13 +713,58 @@ func (a *App) sftpDualHeader(c *ui.Context, pal *palette, bar ui.TitleBar, shown
 	})
 }
 
-func (a *App) sftpDualLocalPane(c *ui.Context, pal *palette, p *proto.Pane, rem *sftpDualRemote) {
+func (a *App) sftpDualLeftSourcePicker(c *ui.Context, pal *palette, s *proto.Session, rightPane *proto.Pane) {
+	others := a.otherConnectedSSHPanes(rightPane.ID)
+	d := &a.sftpDual
+	cur := d.leftRemotePane[s.ID]
+	if len(others) == 0 && cur == "" {
+		ui.Icon(c, laptopIcon).Size(14, 14).TextColor(pal.textMuted).Shrink(0)
+		ui.Text(c, locales.SftpDualLocal()).FontSize(12.5).FontWeight(600).TextColor(pal.text).SingleLine().Shrink(0)
+		return
+	}
+	ids := []string{""}
+	labels := map[string]string{"": locales.SftpDualLocal()}
+	for _, op := range others {
+		ids = append(ids, op.ID)
+		lbl := op.SSH.Name
+		if lbl == "" {
+			lbl = op.SSH.Host
+		}
+		labels[op.ID] = lbl
+	}
+	if d.leftSourceSess != s.ID {
+		d.leftSourceSess = s.ID
+		d.leftSourceVal = cur
+	}
+	if !slices.Contains(ids, d.leftSourceVal) {
+		d.leftSourceVal = ""
+	}
+	if d.leftSourceVal != cur {
+		if d.leftRemotePane == nil {
+			d.leftRemotePane = map[string]string{}
+		}
+		if d.leftSourceVal == "" {
+			delete(d.leftRemotePane, s.ID)
+		} else {
+			d.leftRemotePane[s.ID] = d.leftSourceVal
+		}
+	}
+	popup(c, "dual-left-src", &d.leftSourceVal, ids, func(id string) string {
+		if l, ok := labels[id]; ok {
+			return l
+		}
+		return locales.SftpDualLocal()
+	}, 145, pal)
+}
+
+func (a *App) sftpDualLocalPane(c *ui.Context, pal *palette, s *proto.Session, p *proto.Pane, rem *sftpDualRemote) {
 	d := &a.sftpDual
 	if d.localEditKey != d.localDir {
 		d.localEditKey = d.localDir
 		d.localEdit = proto.ShortDir(d.localDir)
 	}
-	selPaths := dualSelectedPaths(d.localEntries, d.localSel, func(name string) string {
+	shownEntries := filterDualEntries(d.localEntries, d.localFilter)
+	selPaths := dualSelectedPaths(shownEntries, d.localSel, func(name string) string {
 		return filepath.Join(d.localDir, name)
 	})
 	connected := p.SSH.State == "connected"
@@ -575,19 +774,21 @@ func (a *App) sftpDualLocalPane(c *ui.Context, pal *palette, p *proto.Pane, rem 
 	// Pane header & toolbar
 	ui.Column(c.Key("local-head")).Shrink(0).Padding(8, 10, 6, 12).Gap(6).Children(func() {
 		ui.Row(c).Height(26).Gap(6).AlignItems(ui.Center).Children(func() {
-			ui.Icon(c, laptopIcon).Size(14, 14).TextColor(pal.textMuted).Shrink(0)
-			ui.Text(c, locales.SftpDualLocal()).FontSize(12.5).FontWeight(600).TextColor(pal.text).SingleLine().Shrink(0)
+			a.sftpDualLeftSourcePicker(c, pal, s, p)
 			if actionReady {
 				ui.Row(c.Key("sel-badge")).Height(18).Padding(0, 6).Radius(5).AlignItems(ui.Center).Shrink(0).Background(pal.accent.Alpha(0.12)).Children(func() {
 					ui.Text(c, locales.SftpDualSelectedCount(len(selPaths))).FontSize(10.5).FontWeight(500).TextColor(pal.accent).SingleLine()
 				})
 			}
 			ui.Spacer(c)
+			textField(c, "l-filter", &d.localFilter, locales.SftpFilterPlaceholder(), 110, pal)
 			if dualTransferButton(c, "dual-upload-sel", locales.SftpDualUploadSel()+" →", actionReady && connected, pal) {
 				a.defer_(func() { a.sftpDropInto(p, rem.dir, selPaths) })
 			}
 		})
 		ui.Row(c).Gap(4).AlignItems(ui.Center).Children(func() {
+			navButton(c, "l-back", chevronLeftIcon, locales.SftpBack(), len(d.localBack) > 0, pal, a.dualLocalBack)
+			navButton(c, "l-fwd", chevronIcon, locales.SftpForward(), len(d.localFwd) > 0, pal, a.dualLocalForward)
 			iconButton(c, "l-up", upFolderIcon, locales.SftpGoUp(), pal, func() {
 				a.setDualLocalDir(filepath.Dir(d.localDir))
 			})
@@ -647,8 +848,10 @@ func (a *App) sftpDualLocalPane(c *ui.Context, pal *palette, p *proto.Pane, rem 
 			ui.Column(c).Grow(1).Center().Children(func() { ui.Spinner(c) })
 		case len(d.localEntries) == 0:
 			a.sideMessage(c, pal, locales.SftpDualEmpty(), "")
+		case len(shownEntries) == 0:
+			a.sideMessage(c, pal, locales.CommonNoResults(), "")
 		default:
-			entries := d.localEntries
+			entries := shownEntries
 			d.localList.Key = func(i int) any { return entries[i].Name }
 			ui.List(c.Key("l-list"), &d.localList, len(entries), func(i int) {
 				e := entries[i]
@@ -730,14 +933,191 @@ func (a *App) sftpDualLocalPane(c *ui.Context, pal *palette, p *proto.Pane, rem 
 	})
 }
 
-func (a *App) sftpDualRemotePane(c *ui.Context, pal *palette, s *proto.Session, p *proto.Pane, rem *sftpDualRemote) {
+// sftpDualLeftRemotePane renders another connected SSH server in the left pane
+// to enable direct Remote <-> Remote file and folder transfers.
+func (a *App) sftpDualLeftRemotePane(c *ui.Context, pal *palette, s *proto.Session, leftPane *proto.Pane, lrem *sftpDualRemote, rightPane *proto.Pane, rrem *sftpDualRemote) {
+	if lrem.editKey != lrem.dir {
+		lrem.editKey = lrem.dir
+		lrem.edit = lrem.dir
+	}
+	shownEntries := filterDualEntries(lrem.entries, lrem.filter)
+	selPaths := dualSelectedPaths(shownEntries, lrem.sel, func(name string) string {
+		return path.Join(lrem.dir, name)
+	})
+	bothConnected := leftPane.SSH.State == "connected" && rightPane.SSH.State == "connected"
+	actionReady := dualSelectionActionReady(c, len(selPaths), lrem.actionAt)
+	stale := lrem.dir != lrem.loadedDir
+
+	ui.Column(c.Key("lrem-head")).Shrink(0).Padding(8, 10, 6, 12).Gap(6).Children(func() {
+		ui.Row(c).Height(26).Gap(6).AlignItems(ui.Center).Children(func() {
+			a.sftpDualLeftSourcePicker(c, pal, s, rightPane)
+			if actionReady {
+				ui.Row(c.Key("sel-badge")).Height(18).Padding(0, 6).Radius(5).AlignItems(ui.Center).Shrink(0).Background(pal.accent.Alpha(0.12)).Children(func() {
+					ui.Text(c, locales.SftpDualSelectedCount(len(selPaths))).FontSize(10.5).FontWeight(500).TextColor(pal.accent).SingleLine()
+				})
+			}
+			ui.Spacer(c)
+			textField(c, "lr-filter", &lrem.filter, locales.SftpFilterPlaceholder(), 110, pal)
+			if dualTransferButton(c, "dual-copy-r", locales.SftpCopyRemote()+" →", actionReady && bothConnected, pal) {
+				a.defer_(func() { a.sftpCopyBetweenServers(leftPane.ID, selPaths, rightPane.ID, rrem.dir, true) })
+			}
+		})
+		ui.Row(c).Gap(4).AlignItems(ui.Center).Children(func() {
+			navButton(c, "lr-back", chevronLeftIcon, locales.SftpBack(), len(lrem.back) > 0, pal, func() {
+				a.dualRemoteBack(leftPane.ID, false)
+			})
+			navButton(c, "lr-fwd", chevronIcon, locales.SftpForward(), len(lrem.fwd) > 0, pal, func() {
+				a.dualRemoteForward(leftPane.ID, false)
+			})
+			iconButton(c, "lr-up", upFolderIcon, locales.SftpGoUp(), pal, func() {
+				parent := path.Dir(lrem.dir)
+				if parent == "" || parent == "." {
+					parent = "/"
+				}
+				a.setDualRemoteDirHist(leftPane.ID, parent, true, false)
+			})
+			iconButton(c, "lr-home", homeIcon, locales.SftpGoHome(), pal, func() {
+				home := leftPane.SSH.Home
+				if home == "" {
+					home = "~"
+				}
+				a.setDualRemoteDirHist(leftPane.ID, home, true, false)
+			})
+			textField(c, "lr-path", &lrem.edit, locales.SftpPathPlaceholder(), 0, pal).Font("monospace").OnSubmit(func() {
+				a.setDualRemoteDirHist(leftPane.ID, lrem.edit, true, false)
+			})
+			iconButton(c, "lr-mkdir", newFolderIcon, locales.FilesNewFolder(), pal, func() {
+				lrem.creating = true
+				lrem.newName = ""
+			})
+			iconButton(c, "lr-refresh", reloadIcon, locales.SftpRefresh(), pal, func() {
+				lrem.gen++
+			})
+		})
+	})
+
+	dualTableHeader(c, pal)
+
+	if lrem.creating {
+		a.dualNewFolderRow(c, pal, "lr-new", &lrem.newName, func() {
+			name := strings.TrimSpace(lrem.newName)
+			lrem.creating = false
+			lrem.newName = ""
+			if name != "" {
+				a.sftpDualCreateRemoteDir(leftPane.ID, lrem.dir, name)
+			}
+		}, func() {
+			lrem.creating = false
+			lrem.newName = ""
+		})
+	}
+
+	body := ui.Column(c.Key("lrem-list-wrap")).Grow(1).MinHeight(0).AlignItems(ui.Stretch)
+	if drop, ok := ui.Drop[sftpRemoteDrag](body); ok && len(drop.paths) > 0 && drop.pane != leftPane.ID {
+		paths := slices.Clone(drop.paths)
+		src := drop.pane
+		dstDir := lrem.dir
+		a.defer_(func() { a.sftpCopyBetweenServers(src, paths, leftPane.ID, dstDir, true) })
+	}
+	_, rightOver := ui.DragOver[sftpRemoteDrag](body)
+	if rightOver {
+		teal := metricColor("teal", pal)
+		body.Background(teal.Alpha(0.06)).Draw(func(pt *ui.Painter, r ui.Rect) {
+			pt.Stroke(ui.Rect{X: r.X + 4, Y: r.Y + 2, W: r.W - 8, H: r.H - 4}, teal.Alpha(0.55), 8, 1.5)
+		})
+	}
+
+	body.Children(func() {
+		switch {
+		case lrem.err != "":
+			a.sideMessage(c, pal, locales.FilesCantReadFolder(), lrem.err)
+		case lrem.busy && len(lrem.entries) == 0:
+			ui.Column(c).Grow(1).Center().Children(func() { ui.Spinner(c) })
+		case len(lrem.entries) == 0:
+			a.sideMessage(c, pal, locales.SftpDualEmpty(), "")
+		case len(shownEntries) == 0:
+			a.sideMessage(c, pal, locales.CommonNoResults(), "")
+		default:
+			entries := shownEntries
+			lrem.list.Key = func(i int) any { return lrem.dir + "\x00" + entries[i].Name }
+			ui.List(c.Key("lr-list"), &lrem.list, len(entries), func(i int) {
+				e := entries[i]
+				full := path.Join(lrem.dir, e.Name)
+				selected := lrem.sel[e.Name]
+				row := a.dualEntryRow(c, pal, e, selected)
+				if !stale {
+					if row.DoubleClicked() {
+						lrem.sel = nil
+						lrem.actionAt = time.Time{}
+						if e.Dir {
+							a.defer_(func() { a.setDualRemoteDirHist(leftPane.ID, full, true, false) })
+						}
+					} else if row.Clicked() {
+						prevCount := len(lrem.sel)
+						lrem.sel, lrem.anchor = dualApplyClick(entries, lrem.sel, lrem.anchor, i, c.Modifiers())
+						if e.Dir && prevCount == 0 && len(lrem.sel) == 1 && c.Modifiers() == 0 {
+							lrem.actionAt = c.Now().Add(dualFolderActionDelay)
+							c.After(dualFolderActionDelay)
+						} else {
+							lrem.actionAt = time.Time{}
+						}
+					}
+				}
+				if bothConnected {
+					dragPaths := []string{full}
+					if selected && len(selPaths) > 1 {
+						dragPaths = selPaths
+					}
+					row.Drag(sftpLeftRemoteDrag{pane: leftPane.ID, paths: dragPaths})
+				}
+				if e.Dir {
+					if drop, ok := ui.Drop[sftpRemoteDrag](row); ok && len(drop.paths) > 0 && drop.pane != leftPane.ID {
+						paths := slices.Clone(drop.paths)
+						src := drop.pane
+						a.defer_(func() { a.sftpCopyBetweenServers(src, paths, leftPane.ID, full, true) })
+					}
+				}
+				row.ContextMenu(func(m *ui.Menu) {
+					if bothConnected {
+						copyList := []string{full}
+						if selected && len(selPaths) > 1 {
+							copyList = selPaths
+						}
+						if m.Item(locales.SftpCopyRemote() + " →").Chosen() {
+							a.defer_(func() { a.sftpCopyBetweenServers(leftPane.ID, copyList, rightPane.ID, rrem.dir, true) })
+						}
+						m.Separator()
+					}
+					if e.Dir {
+						if m.Item(locales.FilesOpenDefault()).Chosen() {
+							a.defer_(func() { a.setDualRemoteDirHist(leftPane.ID, full, true, false) })
+						}
+					}
+					if m.Item(locales.FilesCopyPath()).Chosen() {
+						a.copyText = full
+					}
+					m.Separator()
+					if m.Item(locales.FilesDeleteItem()).Chosen() {
+						a.askDualDeleteRemote(leftPane.ID, full, e)
+					}
+				})
+			}).Grow(1).MinHeight(0).Padding(2, 8, 12, 8)
+		}
+		if rightOver {
+			dualDropBanner(c, pal, locales.SftpCopyRemote(), metricColor("teal", pal))
+		}
+	})
+}
+
+func (a *App) sftpDualRemotePane(c *ui.Context, pal *palette, s *proto.Session, p *proto.Pane, rem *sftpDualRemote, leftRemote *proto.Pane, leftRemState *sftpDualRemote) {
 	d := &a.sftpDual
 	if rem.editKey != rem.dir {
 		rem.editKey = rem.dir
 		rem.edit = rem.dir
 	}
 	col := pal.sshColor(p.SSH.Color, p.SSH.Name)
-	selPaths := dualSelectedPaths(rem.entries, rem.sel, func(name string) string {
+	shownEntries := filterDualEntries(rem.entries, rem.filter)
+	selPaths := dualSelectedPaths(shownEntries, rem.sel, func(name string) string {
 		return path.Join(rem.dir, name)
 	})
 	connected := p.SSH.State == "connected"
@@ -764,11 +1144,24 @@ func (a *App) sftpDualRemotePane(c *ui.Context, pal *palette, s *proto.Session, 
 				})
 			}
 			ui.Spacer(c)
-			if dualTransferButton(c, "dual-download-sel", "← "+locales.SftpDualDownloadSel(), actionReady && connected, pal) {
-				a.defer_(func() { a.sftpDualDownloadInto(p.ID, selPaths, d.localDir) })
+			textField(c, "r-filter", &rem.filter, locales.SftpFilterPlaceholder(), 110, pal)
+			if leftRemote != nil && leftRemState != nil {
+				if dualTransferButton(c, "dual-download-sel", "← "+locales.SftpCopyRemote(), actionReady && connected && leftRemote.SSH.State == "connected", pal) {
+					a.defer_(func() { a.sftpCopyBetweenServers(p.ID, selPaths, leftRemote.ID, leftRemState.dir, true) })
+				}
+			} else {
+				if dualTransferButton(c, "dual-download-sel", "← "+locales.SftpDualDownloadSel(), actionReady && connected, pal) {
+					a.defer_(func() { a.sftpDualDownloadInto(p.ID, selPaths, d.localDir) })
+				}
 			}
 		})
 		ui.Row(c).Gap(4).AlignItems(ui.Center).Children(func() {
+			navButton(c, "r-back", chevronLeftIcon, locales.SftpBack(), len(rem.back) > 0, pal, func() {
+				a.dualRemoteBack(p.ID, true)
+			})
+			navButton(c, "r-fwd", chevronIcon, locales.SftpForward(), len(rem.fwd) > 0, pal, func() {
+				a.dualRemoteForward(p.ID, true)
+			})
 			iconButton(c, "r-up", upFolderIcon, locales.SftpGoUp(), pal, func() {
 				parent := path.Dir(rem.dir)
 				if parent == "" || parent == "." {
@@ -840,12 +1233,18 @@ func (a *App) sftpDualRemotePane(c *ui.Context, pal *palette, s *proto.Session, 
 		})
 	}
 
-	// Body (drop target for BOTH Local pane drags AND macOS Finder drags!)
+	// Body (drop target for Local drags, Left-Remote drags, AND macOS Finder drags!)
 	body := ui.Column(c.Key("remote-list-wrap")).Grow(1).MinHeight(0).AlignItems(ui.Stretch)
 	if drop, ok := ui.Drop[sftpLocalDrag](body); ok && len(drop.paths) > 0 {
 		paths := slices.Clone(drop.paths)
 		dir := rem.dir
 		a.defer_(func() { a.sftpDropInto(p, dir, paths) })
+	}
+	if drop, ok := ui.Drop[sftpLeftRemoteDrag](body); ok && len(drop.paths) > 0 && drop.pane != p.ID {
+		paths := slices.Clone(drop.paths)
+		src := drop.pane
+		dir := rem.dir
+		a.defer_(func() { a.sftpCopyBetweenServers(src, paths, p.ID, dir, true) })
 	}
 	if files := body.DroppedFiles(); len(files) > 0 {
 		files = slices.Clone(files)
@@ -854,6 +1253,9 @@ func (a *App) sftpDualRemotePane(c *ui.Context, pal *palette, s *proto.Session, 
 	}
 	localOver := body.FileDragOver()
 	if _, over := ui.DragOver[sftpLocalDrag](body); over {
+		localOver = true
+	}
+	if _, over := ui.DragOver[sftpLeftRemoteDrag](body); over {
 		localOver = true
 	}
 	if localOver {
@@ -870,9 +1272,11 @@ func (a *App) sftpDualRemotePane(c *ui.Context, pal *palette, s *proto.Session, 
 			ui.Column(c).Grow(1).Center().Children(func() { ui.Spinner(c) })
 		case len(rem.entries) == 0:
 			a.sideMessage(c, pal, locales.SftpDualEmpty(), "")
+		case len(shownEntries) == 0:
+			a.sideMessage(c, pal, locales.CommonNoResults(), "")
 		default:
-			entries := rem.entries
-			rem.list.Key = func(i int) any { return entries[i].Name }
+			entries := shownEntries
+			rem.list.Key = func(i int) any { return rem.dir + "\x00" + entries[i].Name }
 			sid, pid := s.ID, p.ID
 			ui.List(c.Key("r-list"), &rem.list, len(entries), func(i int) {
 				e := entries[i]
@@ -911,12 +1315,20 @@ func (a *App) sftpDualRemotePane(c *ui.Context, pal *palette, s *proto.Session, 
 						paths := slices.Clone(drop.paths)
 						a.defer_(func() { a.sftpDropInto(p, full, paths) })
 					}
+					if drop, ok := ui.Drop[sftpLeftRemoteDrag](row); ok && len(drop.paths) > 0 && drop.pane != pid {
+						paths := slices.Clone(drop.paths)
+						src := drop.pane
+						a.defer_(func() { a.sftpCopyBetweenServers(src, paths, pid, full, true) })
+					}
 					if files := row.DroppedFiles(); len(files) > 0 {
 						files = slices.Clone(files)
 						a.defer_(func() { a.sftpDropInto(p, full, files) })
 					}
 					rowOver := row.FileDragOver()
 					if _, over := ui.DragOver[sftpLocalDrag](row); over {
+						rowOver = true
+					}
+					if _, over := ui.DragOver[sftpLeftRemoteDrag](row); over {
 						rowOver = true
 					}
 					if rowOver {
@@ -928,8 +1340,14 @@ func (a *App) sftpDualRemotePane(c *ui.Context, pal *palette, s *proto.Session, 
 					if selected && len(selPaths) > 1 {
 						dlList = selPaths
 					}
-					if m.Item("← " + locales.SftpDualDownloadSel()).Chosen() {
-						a.defer_(func() { a.sftpDualDownloadInto(pid, dlList, d.localDir) })
+					if leftRemote != nil && leftRemState != nil {
+						if m.Item("← " + locales.SftpCopyRemote()).Chosen() {
+							a.defer_(func() { a.sftpCopyBetweenServers(pid, dlList, leftRemote.ID, leftRemState.dir, true) })
+						}
+					} else {
+						if m.Item("← " + locales.SftpDualDownloadSel()).Chosen() {
+							a.defer_(func() { a.sftpDualDownloadInto(pid, dlList, d.localDir) })
+						}
 					}
 					if !e.Dir {
 						if m.Item(locales.SftpDualEditRemote()).Chosen() {
@@ -1065,20 +1483,30 @@ func dualDropBanner(c *ui.Context, pal *palette, label string, col ui.Color) {
 	})
 }
 
-func (a *App) sftpDualTransferBar(c *ui.Context, pal *palette, paneID string) {
-	hasAny := false
+func (a *App) sftpDualTransferBar(c *ui.Context, pal *palette, paneID string, leftRemote *proto.Pane) {
+	leftID := ""
+	if leftRemote != nil {
+		leftID = leftRemote.ID
+	}
+	hasRight, hasLeft := false, false
 	for _, tr := range a.side.files.sftpTransfers {
 		if tr.pane == paneID {
-			hasAny = true
-			break
+			hasRight = true
+		} else if leftID != "" && tr.pane == leftID {
+			hasLeft = true
 		}
 	}
-	if !hasAny {
+	if !hasRight && !hasLeft {
 		return
 	}
 	ui.Box(c).Height(1).FillWidth().Background(pal.divider)
 	ui.Column(c.Key("dual-xfers")).Shrink(0).Padding(6, 12, 8, 12).Background(pal.text.Alpha(0.02)).AlignItems(ui.Stretch).Children(func() {
-		a.sftpTransfersView(c, pal, paneID)
+		if hasRight {
+			a.sftpTransfersView(c, pal, paneID)
+		}
+		if hasLeft {
+			a.sftpTransfersView(c, pal, leftID)
+		}
 	})
 }
 

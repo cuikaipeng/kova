@@ -1437,5 +1437,177 @@
   "sshMonitorDisk": "Disk",
   "sshMonitorProcesses": "Top Processes",
   "sshMonitorRetry": "Retry",
-  "paletteSshServers": "SSH Servers"
+  "sshMonitorGpu": "GPU",
+  "sshMonitorDocker": "Docker Containers",
+  "sshMonitorDockerDenied": "Docker permission denied (add user to docker group)",
+  "sshMonitorDockerStart": "Start",
+  "sshMonitorDockerStop": "Stop",
+  "sshMonitorDockerRestart": "Restart",
+  "sshMonitorDockerDone": "Container {name}: {action} completed",
+  "sshMonitorDockerFailed": "Docker {action} failed: {error}",
+  "sshMonitorKill": "Kill (SIGTERM)",
+  "sshMonitorForceKill": "Force Kill (SIGKILL)",
+  "sshMonitorKillTitle": "Terminate {name} (PID {pid})?",
+  "@sshMonitorKillTitle": {
+    "placeholders": {
+      "pid": {
+        "type": "int"
+      }
+    }
+  },
+  "sshMonitorKillDetail": "Sends {signal} to the remote process.",
+  "sshMonitorKillDone": "Sent {signal} to PID {pid}",
+  "@sshMonitorKillDone": {
+    "placeholders": {
+      "pid": {
+        "type": "int"
+      }
+    }
+  },
+  "sshMonitorKillFailed": "Failed to kill PID {pid}: {error}",
+  "@sshMonitorKillFailed": {
+    "placeholders": {
+      "pid": {
+        "type": "int"
+      }
+    }
+  },
+  "sftpRetry": "Retry",
+  "sftpDismiss": "Dismiss",
+  "sftpResumed": "Resumed",
+  "sftpTransferDoneTitle": "SFTP Transfer Complete",
+  "sftpBack": "Back",
+  "sftpForward": "Forward",
+  "sftpFilterPlaceholder": "Filter…",
+  "sftpCopyRemote": "Copy",
+  "sftpCopiedRemote": "Copied {n} item(s) between servers",
+  "@sftpCopiedRemote": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "paletteSshServers": "SSH Servers",
+  "sshTabServers": "Servers",
+  "sshTabIdentities": "Identities",
+  "sshTabSnippets": "Snippets",
+  "sshTabForwards": "Port Forwards",
+  "sshTabBackup": "Backup",
+  "sshIdUseProfile": "Use server's own credentials",
+  "sshIdAdd": "New Identity",
+  "sshIdEdit": "Edit Identity",
+  "sshIdDetail": "Reusable SSH keys and passwords shared across servers. Secrets stay in your OS keychain.",
+  "sshIdNone": "No identities yet",
+  "sshIdNoneDetail": "Create a reusable SSH key or password, or generate a new Ed25519 key pair in one click.",
+  "sshIdNamePlaceholder": "Production Ed25519",
+  "sshIdKind": "Type",
+  "sshIdGenerateKey": "Generate Ed25519",
+  "sshIdPrivateKey": "Private Key (PEM)",
+  "sshIdPrivateKeyPlaceholder": "Paste OpenSSH/PEM private key, or generate one above",
+  "sshIdCopyPublicKey": "Copy Public Key",
+  "sshIdPublicKeyCopied": "Public key copied to clipboard",
+  "sshSnippetAdd": "New Snippet",
+  "sshSnippetEdit": "Edit Snippet",
+  "sshSnippetDetail": "Saved commands you can send to the active SSH pane or execute across multiple servers in parallel.",
+  "sshSnippetNone": "No snippets yet",
+  "sshSnippetNoneDetail": "Save frequent diagnostic or deployment commands for quick reuse.",
+  "sshSnippetNamePlaceholder": "Check Disk & Memory",
+  "sshSnippetCommand": "Command",
+  "sshSnippetCmdPlaceholder": "df -h && free -h",
+  "sshSnippetDesc": "Description",
+  "sshSnippetSendActive": "Send to active SSH pane",
+  "sshBatchTitle": "Batch Execution",
+  "sshBatchDetail": "Run a command concurrently across selected SSH servers and compare exit codes and output.",
+  "sshBatchTargets": "Target Servers",
+  "sshBatchSelectAll": "Select All",
+  "sshBatchClear": "Clear",
+  "sshBatchRun": "Run Batch",
+  "sshBatchNeedInput": "Enter a command and select at least one server.",
+  "sshFwdAdd": "New Forward",
+  "sshFwdDetail": "Local (-L), Remote (-R), and Dynamic SOCKS5 (-D) tunnels over your SSH profiles.",
+  "sshFwdNone": "No port forwards yet",
+  "sshFwdNoneDetail": "Forward remote databases, internal web dashboards, or route traffic via SOCKS5.",
+  "sshFwdKind": "Mode",
+  "sshFwdLocal": "Local (-L)",
+  "sshFwdRemote": "Remote (-R)",
+  "sshFwdDynamic": "SOCKS5 (-D)",
+  "sshFwdServer": "SSH Server",
+  "sshFwdBindAddr": "Bind Address",
+  "sshFwdLocalPort": "Local Port",
+  "sshFwdRemoteHost": "Target Host",
+  "sshFwdRemotePort": "Target Port",
+  "sshFwdAutoStart": "Start automatically when connecting",
+  "sshBackupExportTitle": "Export Backup",
+  "sshBackupExportDetail": "Save servers, identities, snippets, and port forwards to a portable .kovabackup.json file. Adding a passphrase encrypts the archive with Argon2id + AES-256-GCM.",
+  "sshBackupIncludeSecrets": "Include Keychain Secrets",
+  "sshBackupPassphrase": "Backup Passphrase",
+  "sshBackupPassphrasePlaceholder": "Required when including secrets",
+  "sshBackupExportBtn": "Export Backup…",
+  "sshBackupExported": "Backup exported",
+  "sshBackupNeedPassphrase": "A passphrase is required to export keychain secrets.",
+  "sshBackupImportTitle": "Restore Backup",
+  "sshBackupImportDetail": "Inspect and selectively merge or replace SSH configuration from a .kovabackup.json file.",
+  "sshBackupChooseFile": "Choose Backup File…",
+  "sshBackupUnlock": "Unlock",
+  "sshBackupModeMerge": "Merge (keep existing)",
+  "sshBackupModeReplace": "Replace selected categories",
+  "sshBackupPreviewSummary": "Ready to import {items} item(s) ({secrets} secret(s))",
+  "@sshBackupPreviewSummary": {
+    "placeholders": {
+      "items": {
+        "type": "int"
+      },
+      "secrets": {
+        "type": "int"
+      }
+    }
+  },
+  "sshBackupApply": "Apply Restore",
+  "sshBackupImported": "Restored {n} item(s)",
+  "@sshBackupImported": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "sshEncodingTitle": "Encoding",
+  "sshEncodingSwitched": "Terminal encoding switched to {enc}",
+  "sshLogStart": "Start Recording Session Log",
+  "sshLogStop": "Stop Recording",
+  "sshLogStopTip": "Recording ANSI-stripped log to {path} — click to stop or reveal",
+  "sshLogStarted": "Recording session log to {path}",
+  "sshLogStopped": "Saved session log to {path}",
+  "sshCmdsTitle": "History & Snippets",
+  "sshCmdsPlaceholder": "Search command history and snippets…",
+  "sshCmdsEmpty": "No matching commands or snippets",
+  "sshCmdsInsert": "Insert",
+  "sshNoActiveSession": "No active SSH session to send to",
+  "mcpSectionTitle": "Built-in MCP Server",
+  "mcpSectionDetail": "Expose SSH hosts, command execution, file transfer, and system metrics to AI coding agents over stdio with secret-free responses and approval guardrails.",
+  "mcpEnableRow": "Enable MCP SSH tools",
+  "mcpEnableDetail": "Allow local agents running `kova mcp` to query hosts and request SSH actions.",
+  "mcpApprovalTitle": "AI Agent SSH Approval",
+  "mcpApprovalTask": "Task: {task}",
+  "mcpRiskRead": "READ",
+  "mcpRiskModify": "MODIFY",
+  "mcpRiskHigh": "HIGH RISK",
+  "mcpDeny": "Deny",
+  "mcpAllowOnce": "Allow Once",
+  "mcpAllowHour": "Allow 1 Hour",
+  "mcpAllowAlways": "Always Allow",
+  "mcpAllowExpires": "Trusted for {mins} min remaining",
+  "@mcpAllowExpires": {
+    "placeholders": {
+      "mins": {
+        "type": "int"
+      }
+    }
+  },
+  "mcpRevoke": "Revoke",
+  "mcpActivityTitle": "Agent Activity Audit Log",
+  "mcpActivityDetail": "Persistent record of AI agent tool invocations, commands, approvals, and outcomes.",
+  "mcpActivityAllServers": "All Servers",
+  "mcpActivityEmpty": "No agent activity recorded yet"
 }

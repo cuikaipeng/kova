@@ -77,6 +77,12 @@ var (
 	playIcon         = icon(`<path d="M5 3.5l7.5 4.5L5 12.5V3.5Z"/>`)
 	dualPaneIcon     = icon(`<rect x="1.75" y="2.5" width="12.5" height="11" rx="1.6"/><path d="M8 2.5v11M4.2 6.6h2M9.8 9.4h2"/>`)
 	laptopIcon       = icon(`<rect x="2.75" y="3" width="10.5" height="7.5" rx="1.2"/><path d="M1.5 12.5h13"/>`)
+	stopIcon         = icon(`<rect x="4" y="4" width="8" height="8" rx="1.2"/>`)
+	recIcon          = icon(`<circle cx="8" cy="8" r="5.5"/><circle cx="8" cy="8" r="2.4" fill="currentColor" stroke="none"/>`)
+	keyIcon          = icon(`<circle cx="5.5" cy="8" r="2.75"/><path d="M8.25 8H14M12 8v2.2M14 8v1.8"/>`)
+	tunnelIcon       = icon(`<path d="M2.5 5.5h8.5M8.5 3l2.5 2.5L8.5 8M13.5 10.5H5M7.5 8 5 10.5 7.5 13"/>`)
+	snippetIcon      = icon(`<path d="M5.5 4.5 2 8l3.5 3.5M10.5 4.5 14 8l-3.5 3.5M9 3.5 7 12.5"/>`)
+	backupIcon       = icon(`<path d="M8 2.5v7M5.2 6.8 8 9.6l2.8-2.8M3 10.5v2A1.5 1.5 0 0 0 4.5 14h7a1.5 1.5 0 0 0 1.5-1.5v-2"/>`)
 )
 
 // programIcons are the logos of programs a pane may run, by the name kerod

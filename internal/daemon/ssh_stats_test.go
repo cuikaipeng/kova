@@ -261,14 +261,56 @@ func TestParseSSHStatsUnsupported(t *testing.T) {
 
 func TestSSHStatsProbeCommandHasNoShellHazards(t *testing.T) {
 	for _, needDelta := range []bool{false, true} {
-		cmd := sshStatsProbeCmd(needDelta)
-		if !strings.HasPrefix(cmd, "sh -c '") || !strings.HasSuffix(cmd, "'") {
-			t.Fatalf("unexpected wrapper: %s", cmd)
+		for _, probeExtras := range []bool{false, true} {
+			cmd := sshStatsProbeCmd(needDelta, probeExtras, probeExtras)
+			if !strings.HasPrefix(cmd, "sh -c '") || !strings.HasSuffix(cmd, "'") {
+				t.Fatalf("unexpected wrapper: %s", cmd)
+			}
+			inner := cmd[len("sh -c '") : len(cmd)-1]
+			if strings.ContainsAny(inner, "'!") {
+				t.Fatalf("probe body must not contain single quotes or '!': %s", inner)
+			}
 		}
-		inner := cmd[len("sh -c '") : len(cmd)-1]
-		if strings.ContainsAny(inner, "'!") {
-			t.Fatalf("probe body must not contain single quotes or '!': %s", inner)
-		}
+	}
+}
+
+func TestParseGPUAndDockerStatsAndRefValidation(t *testing.T) {
+	raw := `==KOVA:META==
+Linux
+6.6.0
+x86_64
+gpu-node
+--OS--
+PRETTY_NAME="Ubuntu 24.04"
+--CORES--
+8
+==KOVA:CPU==
+cpu  100 0 50 850 0 0 0 0
+==KOVA:MEM==
+MemTotal:        16384000 kB
+MemAvailable:     8192000 kB
+==KOVA:GPU==
+0, NVIDIA RTX 4090, 62, 12288, 24576, 67
+==KOVA:DOCKER==
+abc12345|web-nginx|nginx:latest|running|Up 2 days|0.0.0.0:80->80/tcp
+def67890|worker|redis:7|exited|Exited (0) 3 hours ago|
+==KOVA:END==
+`
+	st, next, err := parseSSHStats(raw, nil, time.Now())
+	if err != nil {
+		t.Fatalf("parseSSHStats: %v", err)
+	}
+	if len(st.GPUs) != 1 || st.GPUs[0].Name != "NVIDIA RTX 4090" || st.GPUs[0].UtilPct != 62 || st.GPUs[0].TempC != 67 {
+		t.Fatalf("unexpected GPUs: %+v", st.GPUs)
+	}
+	if !next.gpuChecked || !next.hasGPU {
+		t.Fatalf("expected GPU capability cached: %+v", next)
+	}
+	if st.DockerState != "ok" || len(st.Containers) != 2 || st.Containers[0].Name != "web-nginx" || st.Containers[0].State != "running" {
+		t.Fatalf("unexpected Docker containers: state=%q containers=%+v", st.DockerState, st.Containers)
+	}
+	if !validDockerRef("web-nginx_1.0") || validDockerRef("a; rm -rf /") || validDockerRef("-flag") {
+		t.Fatal("validDockerRef failed safety check")
 	}
 }
 

@@ -29,6 +29,7 @@ type sshDraft struct {
 	port          string
 	user          string
 	auth          sshprofile.AuthMethod
+	identityID    string
 	password      string
 	showPass      bool
 	keyPath       string
@@ -37,6 +38,7 @@ type sshDraft struct {
 	jumpHost      string
 	remoteDir     string
 	startupCmd    string
+	encoding      string
 	forwardAgent  bool
 	insecureHost  bool
 	hasPassword   bool
@@ -64,6 +66,7 @@ func (d *sshDraft) startNew() {
 	d.port = "22"
 	d.user = ""
 	d.auth = sshprofile.AuthAuto
+	d.identityID = ""
 	d.password = ""
 	d.showPass = false
 	d.keyPath = ""
@@ -72,6 +75,7 @@ func (d *sshDraft) startNew() {
 	d.jumpHost = ""
 	d.remoteDir = ""
 	d.startupCmd = ""
+	d.encoding = ""
 	d.forwardAgent = false
 	d.insecureHost = false
 	d.hasPassword = false
@@ -92,6 +96,7 @@ func (d *sshDraft) startEdit(p sshprofile.Profile) {
 	if d.auth == "" {
 		d.auth = sshprofile.AuthAuto
 	}
+	d.identityID = p.IdentityID
 	d.password = ""
 	d.showPass = false
 	d.keyPath = p.KeyPath
@@ -100,6 +105,7 @@ func (d *sshDraft) startEdit(p sshprofile.Profile) {
 	d.jumpHost = p.JumpHost
 	d.remoteDir = p.RemoteDir
 	d.startupCmd = p.StartupCmd
+	d.encoding = p.Encoding
 	d.forwardAgent = p.ForwardAgent
 	d.insecureHost = p.InsecureHost
 	d.hasPassword = p.HasPassword
@@ -115,10 +121,24 @@ func (d *sshDraft) cancel() {
 	d.err = ""
 }
 
-// sshPage is Settings › SSH Servers: Tabby-style client-side SSH profiles
-// with OS Keychain password auto-login, multi-hop jump hosts, and SFTP.
+// sshPage is Settings › SSH Servers: Tabby-style client-side SSH profiles,
+// reusable identities, snippets & batch exec, port forwards, and encrypted backups.
 func (a *App) sshPage(c *ui.Context, pal *palette) {
 	a.ensureSSHProfiles()
+	switch a.sshSubTabs(c, pal) {
+	case "identities":
+		a.sshIdentitiesTab(c, pal)
+		return
+	case "snippets":
+		a.sshSnippetsTab(c, pal)
+		return
+	case "forwards":
+		a.sshForwardsTab(c, pal)
+		return
+	case "backup":
+		a.sshBackupTab(c, pal)
+		return
+	}
 	d := &a.ss.ssh
 
 	// Top action bar: Add + Import ~/.ssh/config.
@@ -314,8 +334,37 @@ func (a *App) sshFormGroup(c *ui.Context, pal *palette) {
 				})
 			})
 
-			// Row 4: Password (for Password or Auto)
-			if d.auth == sshprofile.AuthPassword || d.auth == sshprofile.AuthAuto {
+			// Row 3b: Reusable Identity & Terminal Encoding
+			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+				if len(a.sshIdentities) > 0 {
+					ui.Column(c).Gap(4).Grow(1).MinWidth(0).Children(func() {
+						ui.Text(c, locales.SshTabIdentities()).FontSize(11.5).FontWeight(500).TextColor(pal.textMuted)
+						idOpts := []string{""}
+						idLabels := map[string]string{"": locales.SshIdUseProfile()}
+						for _, id := range a.sshIdentities {
+							idOpts = append(idOpts, id.ID)
+							idLabels[id.ID] = id.Name
+						}
+						if !slices.Contains(idOpts, d.identityID) {
+							d.identityID = ""
+						}
+						popup(c, "f-ident", &d.identityID, idOpts, func(v string) string {
+							if l, ok := idLabels[v]; ok {
+								return l
+							}
+							return locales.SshIdUseProfile()
+						}, 220, pal)
+					})
+				}
+				ui.Column(c).Gap(4).Shrink(0).Children(func() {
+					ui.Text(c, locales.SshEncodingTitle()).FontSize(11.5).FontWeight(500).TextColor(pal.textMuted)
+					encOpts := append([]string{""}, sshprofile.SupportedEncodings[1:]...)
+					popup(c, "f-enc", &d.encoding, encOpts, sshEncodingLabel, 170, pal)
+				})
+			})
+
+			// Row 4: Password (for Password or Auto, when not using a shared Identity)
+			if d.identityID == "" && (d.auth == sshprofile.AuthPassword || d.auth == sshprofile.AuthAuto) {
 				ph := locales.SshFieldPasswordPlaceholder()
 				if d.editing != "" && d.hasPassword {
 					ph = locales.SshFieldPasswordSaved()
@@ -325,8 +374,8 @@ func (a *App) sshFormGroup(c *ui.Context, pal *palette) {
 				})
 			}
 
-			// Row 5: Private key + passphrase (for Key or Auto)
-			if d.auth == sshprofile.AuthKey || d.auth == sshprofile.AuthAuto {
+			// Row 5: Private key + passphrase (for Key or Auto, when not using a shared Identity)
+			if d.identityID == "" && (d.auth == sshprofile.AuthKey || d.auth == sshprofile.AuthAuto) {
 				ui.Row(c).Gap(8).AlignItems(ui.End).Children(func() {
 					formCol(c, pal, locales.SshFieldKeyPath(), 1, func() {
 						textField(c, "f-key", &d.keyPath, locales.SshFieldKeyPathPlaceholder(), 0, pal).Font("monospace").OnSubmit(save)
@@ -452,10 +501,12 @@ func (a *App) saveSSHDraft() {
 		Port:          port,
 		User:          d.user,
 		Auth:          d.auth,
+		IdentityID:    d.identityID,
 		KeyPath:       d.keyPath,
 		JumpHost:      d.jumpHost,
 		RemoteDir:     d.remoteDir,
 		StartupCmd:    d.startupCmd,
+		Encoding:      d.encoding,
 		ForwardAgent:  d.forwardAgent,
 		InsecureHost:  d.insecureHost,
 		HasPassword:   hasPass,

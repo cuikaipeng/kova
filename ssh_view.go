@@ -47,9 +47,12 @@ func (a *App) ensureSSHProfiles() {
 }
 
 func (a *App) reloadSSHProfiles() {
-	ps, err := sshprofile.LoadFrom(a.sshProfilesPath())
+	cfg, err := sshprofile.LoadConfigFrom(a.sshProfilesPath())
 	if err == nil {
-		a.sshProfiles = ps
+		a.sshProfiles = cfg.Profiles
+		a.sshIdentities = cfg.Identities
+		a.sshSnippets = cfg.Snippets
+		a.sshForwards = cfg.PortForwards
 	}
 	a.sshLoaded = true
 }

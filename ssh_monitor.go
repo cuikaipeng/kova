@@ -26,15 +26,17 @@ type monitorState struct {
 }
 
 type sshMonitorPane struct {
-	stats   *proto.SSHStats
-	err     string
-	busy    bool
-	paused  bool
-	fetched time.Time
-	scroll  ui.ScrollState
-	cpuHist []float32
-	rxHist  []float32
-	txHist  []float32
+	stats      *proto.SSHStats
+	err        string
+	busy       bool
+	paused     bool
+	fetched    time.Time
+	scroll     ui.ScrollState
+	cpuHist    []float32
+	rxHist     []float32
+	txHist     []float32
+	procSort   string // "cpu" (default), "mem", "pid"
+	dockerBusy map[string]bool
 }
 
 func (a *App) monitorPaneState(paneID string) *sshMonitorPane {
@@ -223,13 +225,19 @@ func (a *App) monitorSide(c *ui.Context, pal *palette, s *proto.Session) {
 
 			a.monitorHostCard(c, pal, p, st)
 			a.monitorCPUCard(c, pal, st, mp.cpuHist)
+			if len(st.GPUs) > 0 {
+				a.monitorGPUCard(c, pal, st)
+			}
 			a.monitorMemoryCard(c, pal, st)
 			a.monitorNetworkCard(c, pal, st, mp.rxHist, mp.txHist)
 			if len(st.Disks) > 0 {
 				a.monitorDiskCard(c, pal, st)
 			}
+			if len(st.Containers) > 0 || st.DockerState == "denied" {
+				a.monitorDockerCard(c, pal, h, paneID, mp, st)
+			}
 			if len(st.TopProcs) > 0 {
-				a.monitorProcsCard(c, pal, st)
+				a.monitorProcsCard(c, pal, h, paneID, mp, st)
 			}
 		})
 	})
@@ -394,22 +402,247 @@ func (a *App) monitorDiskCard(c *ui.Context, pal *palette, st *proto.SSHStats) {
 	})
 }
 
-func (a *App) monitorProcsCard(c *ui.Context, pal *palette, st *proto.SSHStats) {
-	monitorCard(c, "card-procs", pal, func() {
-		ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, locales.SshMonitorProcesses()).FontSize(12).FontWeight(600).TextColor(pal.text).SingleLine()
-			ui.Spacer(c)
-			ui.Text(c, "CPU").Font("monospace").FontSize(10).TextColor(pal.textFaint).Width(42).TextAlign(ui.End).SingleLine()
-			ui.Text(c, "MEM").Font("monospace").FontSize(10).TextColor(pal.textFaint).Width(40).TextAlign(ui.End).SingleLine()
-		})
-		for i, pr := range st.TopProcs {
-			ui.Row(c.Key(fmt.Sprintf("proc-%d-%d", i, pr.PID))).Gap(6).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, pr.Name).Font("monospace").FontSize(11).TextColor(pal.text).SingleLine().Ellipsis("…").Grow(1).MinWidth(0).Tooltip(fmt.Sprintf("%s (PID %d)", pr.Name, pr.PID))
-				ui.Text(c, fmt.Sprintf("%.1f%%", pr.CPU)).Font("monospace").FontSize(11).TextColor(pal.textMuted).Width(42).TextAlign(ui.End).SingleLine()
-				ui.Text(c, fmt.Sprintf("%.1f%%", pr.Mem)).Font("monospace").FontSize(11).TextColor(pal.textFaint).Width(40).TextAlign(ui.End).SingleLine()
+func (a *App) monitorGPUCard(c *ui.Context, pal *palette, st *proto.SSHStats) {
+	monitorCard(c, "card-gpu", pal, func() {
+		ui.Text(c, locales.SshMonitorGpu()).FontSize(12).FontWeight(600).TextColor(pal.text).SingleLine()
+		for i, g := range st.GPUs {
+			col := usageColor(g.UtilPct, pal)
+			ui.Column(c.Key(fmt.Sprintf("gpu-%d", i))).Gap(4).Children(func() {
+				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+					label := fmt.Sprintf("#%d %s", g.Index, g.Name)
+					ui.Text(c, label).FontSize(11).FontWeight(500).TextColor(pal.text).SingleLine().Ellipsis("…").Grow(1).MinWidth(0).Tooltip(label)
+					if g.TempC > 0 {
+						ui.Text(c, fmt.Sprintf("%.0f°C", g.TempC)).Font("monospace").FontSize(10.5).TextColor(pal.textMuted).SingleLine().Shrink(0)
+					}
+					ui.Text(c, fmt.Sprintf("%.0f%%", g.UtilPct)).Font("monospace").FontSize(11).FontWeight(600).TextColor(col).SingleLine().Shrink(0)
+				})
+				progressBar(c, fmt.Sprintf("gpu-bar-%d", i), 4.5, g.UtilPct, col, pal)
+				if g.MemTotalMB > 0 {
+					vram := fmt.Sprintf("VRAM %.0f / %.0f MiB", g.MemUsedMB, g.MemTotalMB)
+					ui.Text(c, vram).Font("monospace").FontSize(10).TextColor(pal.textFaint).SingleLine()
+				}
 			})
 		}
 	})
+}
+
+func (a *App) monitorDockerCard(c *ui.Context, pal *palette, h *host, paneID string, mp *sshMonitorPane, st *proto.SSHStats) {
+	monitorCard(c, "card-docker", pal, func() {
+		ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+			ui.Text(c, locales.SshMonitorDocker()).FontSize(12).FontWeight(600).TextColor(pal.text).SingleLine()
+			if len(st.Containers) > 0 {
+				running := 0
+				for _, ct := range st.Containers {
+					if ct.State == "running" {
+						running++
+					}
+				}
+				ui.Row(c.Key("dk-cnt")).Height(17).Padding(0, 6).Radius(5).AlignItems(ui.Center).Background(pal.chip).Children(func() {
+					ui.Text(c, fmt.Sprintf("%d/%d", running, len(st.Containers))).Font("monospace").FontSize(10).TextColor(pal.textMuted).SingleLine()
+				})
+			}
+		})
+		if st.DockerState == "denied" && len(st.Containers) == 0 {
+			ui.Text(c, locales.SshMonitorDockerDenied()).FontSize(11).TextColor(pal.textMuted).LineHeight(1.35)
+			return
+		}
+		for _, ct := range st.Containers {
+			cid, cname, running := ct.ID, ct.Name, ct.State == "running"
+			busy := mp.dockerBusy != nil && mp.dockerBusy[cid]
+			dotCol := pal.textFaint
+			if running {
+				dotCol = metricColor("green", pal)
+			}
+			ui.Row(c.Key("dk-"+cid)).Gap(6).AlignItems(ui.Center).Padding(2, 0).Children(func() {
+				ui.Box(c).Size(6, 6).Radius(3).Background(dotCol).Shrink(0)
+				ui.Column(c).Grow(1).MinWidth(0).Gap(1).Tooltip(fmt.Sprintf("%s\n%s\n%s", cname, ct.Image, ct.Status)).Children(func() {
+					ui.Text(c, cname).Font("monospace").FontSize(11).FontWeight(500).TextColor(pal.text).SingleLine().Ellipsis("…")
+					sub := ct.Status
+					if sub == "" {
+						sub = ct.Image
+					}
+					ui.Text(c, sub).FontSize(10).TextColor(pal.textFaint).SingleLine().Ellipsis("…")
+				})
+				if busy {
+					ui.Spinner(c).Size(11, 11)
+				} else if running {
+					iconButton(c, "dk-restart-"+cid, reloadIcon, locales.SshMonitorDockerRestart(), pal, func() {
+						a.runDockerAction(h, paneID, cid, cname, "restart")
+					})
+					iconButton(c, "dk-stop-"+cid, stopIcon, locales.SshMonitorDockerStop(), pal, func() {
+						a.runDockerAction(h, paneID, cid, cname, "stop")
+					})
+				} else {
+					iconButton(c, "dk-start-"+cid, playIcon, locales.SshMonitorDockerStart(), pal, func() {
+						a.runDockerAction(h, paneID, cid, cname, "start")
+					})
+				}
+			})
+		}
+	})
+}
+
+func (a *App) runDockerAction(h *host, paneID, containerID, containerName, action string) {
+	if h == nil || h.cl == nil {
+		return
+	}
+	mp := a.monitorPaneState(paneID)
+	if mp.dockerBusy == nil {
+		mp.dockerBusy = map[string]bool{}
+	}
+	mp.dockerBusy[containerID] = true
+	cl := h.cl
+	go func() {
+		err := cl.Call("ssh.docker.action", proto.SSHDockerActionParams{
+			Pane:      paneID,
+			Container: containerID,
+			Action:    action,
+		}, nil)
+		a.update(func() {
+			if cur := a.side.monitor.panes[paneID]; cur != nil {
+				delete(cur.dockerBusy, containerID)
+				cur.fetched = time.Time{}
+			}
+			if err != nil {
+				a.toast(locales.SshMonitorDockerFailed(action, err.Error()))
+				return
+			}
+			a.toast(locales.SshMonitorDockerDone(containerName, action))
+			a.fetchSSHStats(h, paneID)
+		})
+	}()
+}
+
+func (a *App) monitorProcsCard(c *ui.Context, pal *palette, h *host, paneID string, mp *sshMonitorPane, st *proto.SSHStats) {
+	sortBy := mp.procSort
+	if sortBy == "" {
+		sortBy = "cpu"
+	}
+	procs := slices.Clone(st.TopProcs)
+	slices.SortStableFunc(procs, func(x, y proto.SSHProcStat) int {
+		switch sortBy {
+		case "mem":
+			if x.Mem != y.Mem {
+				if x.Mem > y.Mem {
+					return -1
+				}
+				return 1
+			}
+		case "pid":
+			return x.PID - y.PID
+		default:
+			if x.CPU != y.CPU {
+				if x.CPU > y.CPU {
+					return -1
+				}
+				return 1
+			}
+		}
+		return x.PID - y.PID
+	})
+	if len(procs) > 10 {
+		procs = procs[:10]
+	}
+
+	sortHdr := func(key, label string, w float32, align ui.Align) {
+		active := sortBy == key
+		b := ui.ButtonBase(c.Key("sort-"+key)).Height(18).Radius(4).AlignItems(ui.Center)
+		if w > 0 {
+			b.Width(w)
+		} else {
+			b.Padding(0, 4)
+		}
+		col := pal.textFaint
+		if active {
+			col = pal.accent
+		} else if b.Hovered() {
+			col = pal.textMuted
+		}
+		b.Children(func() {
+			lbl := label
+			if active {
+				lbl += "▾"
+			}
+			t := ui.Text(c, lbl).Font("monospace").FontSize(10).TextColor(col).SingleLine()
+			if w > 0 {
+				t.FillWidth().TextAlign(align)
+			}
+		})
+		if b.Clicked() {
+			mp.procSort = key
+		}
+	}
+
+	monitorCard(c, "card-procs", pal, func() {
+		ui.Row(c).Gap(4).AlignItems(ui.Center).Children(func() {
+			ui.Text(c, locales.SshMonitorProcesses()).FontSize(12).FontWeight(600).TextColor(pal.text).SingleLine()
+			ui.Spacer(c)
+			sortHdr("pid", "PID", 40, ui.End)
+			sortHdr("cpu", "CPU", 44, ui.End)
+			sortHdr("mem", "MEM", 42, ui.End)
+		})
+		for i, pr := range procs {
+			procItem := pr
+			row := ui.Row(c.Key(fmt.Sprintf("proc-%d-%d", i, pr.PID))).Height(22).Padding(0, 3).Radius(5).Gap(4).AlignItems(ui.Center)
+			if row.Hovered() {
+				row.Background(pal.rowHover)
+			}
+			row.ContextMenu(func(m *ui.Menu) {
+				if m.Item(locales.SshMonitorKill()).Chosen() {
+					a.askKillRemoteProc(h, paneID, procItem, false)
+				}
+				if m.Item(locales.SshMonitorForceKill()).Chosen() {
+					a.askKillRemoteProc(h, paneID, procItem, true)
+				}
+			})
+			row.Children(func() {
+				ui.Text(c, pr.Name).Font("monospace").FontSize(11).TextColor(pal.text).SingleLine().Ellipsis("…").Grow(1).MinWidth(0).Tooltip(fmt.Sprintf("%s (PID %d)", pr.Name, pr.PID))
+				ui.Text(c, fmt.Sprintf("%d", pr.PID)).Font("monospace").FontSize(10).TextColor(pal.textFaint).Width(40).TextAlign(ui.End).SingleLine()
+				ui.Text(c, fmt.Sprintf("%.1f%%", pr.CPU)).Font("monospace").FontSize(10.5).TextColor(pal.textMuted).Width(44).TextAlign(ui.End).SingleLine()
+				ui.Text(c, fmt.Sprintf("%.1f%%", pr.Mem)).Font("monospace").FontSize(10.5).TextColor(pal.textFaint).Width(42).TextAlign(ui.End).SingleLine()
+			})
+		}
+	})
+}
+
+func (a *App) askKillRemoteProc(h *host, paneID string, pr proto.SSHProcStat, force bool) {
+	sig := "SIGTERM"
+	action := locales.SshMonitorKill()
+	if force {
+		sig = "SIGKILL"
+		action = locales.SshMonitorForceKill()
+	}
+	a.confirm = &confirmation{
+		open:    true,
+		title:   locales.SshMonitorKillTitle(pr.PID, pr.Name),
+		detail:  locales.SshMonitorKillDetail(sig),
+		action:  action,
+		destroy: true,
+		run: func() {
+			if h == nil || h.cl == nil {
+				return
+			}
+			cl := h.cl
+			go func() {
+				err := cl.Call("ssh.proc.kill", proto.SSHProcKillParams{
+					Pane:  paneID,
+					PID:   pr.PID,
+					Force: force,
+				}, nil)
+				a.update(func() {
+					if err != nil {
+						a.toast(locales.SshMonitorKillFailed(pr.PID, err.Error()))
+						return
+					}
+					a.toast(locales.SshMonitorKillDone(pr.PID, sig))
+					if cur := a.side.monitor.panes[paneID]; cur != nil {
+						cur.fetched = time.Time{}
+					}
+					a.fetchSSHStats(h, paneID)
+				})
+			}()
+		},
+	}
 }
 
 func progressBar(c *ui.Context, key string, height float32, pct float64, col ui.Color, pal *palette) {

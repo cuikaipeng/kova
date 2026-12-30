@@ -966,3 +966,308 @@ func TestSFTPSidebarTreeExpandAndDoubleClickEnter(t *testing.T) {
 		t.Fatal("expected inner same-named app folder to stay collapsed after double-click release")
 	}
 }
+
+func TestSSHSettingsExtrasSubTabs(t *testing.T) {
+	a := testApp(t)
+	store := secret.NewMemoryStore()
+	a.sshPath = filepath.Join(t.TempDir(), "ssh.toml")
+	a.sshSecrets = store
+	a.sshProfiles = []sshprofile.Profile{
+		{ID: "p1", Name: "Prod Web", Host: "10.0.0.5", Port: 22, User: "deploy"},
+	}
+	a.sshLoaded = true
+	a.ss.page = "ssh"
+
+	tt := ui.NewTester(a.settingsView, 920, 680)
+	tt.Frame()
+	if !tt.HasText("Servers") || !tt.HasText("Identities") || !tt.HasText("Snippets") || !tt.HasText("Port Forwards") || !tt.HasText("Backup") {
+		t.Fatal("expected all 5 SSH Settings sub-tabs to render")
+	}
+
+	// 1. Identities tab: open form, generate Ed25519 key pair, save, verify keychain-only secret storage.
+	a.ss.sshExtras.tab = "identities"
+	tt.Frame()
+	if err := tt.Click("New Identity"); err != nil {
+		t.Fatalf("click New Identity: %v", err)
+	}
+	tt.Frame()
+	a.ss.sshExtras.idName = "Prod Ed25519"
+	a.ss.sshExtras.idUser = "deploy"
+	if err := tt.Click("Generate Ed25519"); err != nil {
+		t.Fatalf("click Generate Ed25519: %v", err)
+	}
+	tt.Frame()
+	if !strings.HasPrefix(a.ss.sshExtras.idPublicKey, "ssh-ed25519 ") || !strings.Contains(a.ss.sshExtras.idPrivatePEM, "PRIVATE KEY") {
+		t.Fatalf("expected generated Ed25519 keypair, got pub=%q", a.ss.sshExtras.idPublicKey)
+	}
+	if err := tt.Click("Save"); err != nil {
+		t.Fatalf("click Save identity: %v", err)
+	}
+	tt.Frame()
+	if len(a.sshIdentities) != 1 || !a.sshIdentities[0].HasInlineKey {
+		t.Fatalf("expected 1 saved identity with inline key, got %+v", a.sshIdentities)
+	}
+	rawToml, err := os.ReadFile(a.sshPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(rawToml), "PRIVATE KEY") {
+		t.Fatal("private key PEM leaked into ssh.toml")
+	}
+	gotKey, err := store.Get(secret.IdentityPrivateKeyKey(a.sshIdentities[0].ID))
+	if err != nil || !strings.Contains(gotKey, "PRIVATE KEY") {
+		t.Fatalf("expected private key in keychain store, got err=%v", err)
+	}
+
+	// 2. Snippets + Batch Execution tab.
+	a.ss.sshExtras.tab = "snippets"
+	tt.Frame()
+	if err := tt.Click("New Snippet"); err != nil {
+		t.Fatalf("click New Snippet: %v", err)
+	}
+	tt.Frame()
+	a.ss.sshExtras.snipName = "Disk Check"
+	a.ss.sshExtras.snipCommand = "df -h"
+	if err := tt.Click("Save"); err != nil {
+		t.Fatalf("click Save snippet: %v", err)
+	}
+	tt.Frame()
+	if len(a.sshSnippets) != 1 || a.sshSnippets[0].Name != "Disk Check" {
+		t.Fatalf("expected saved snippet, got %+v", a.sshSnippets)
+	}
+	a.ss.sshExtras.batchOpen = true
+	tt.Frame()
+	if !tt.HasText("Batch Execution") {
+		t.Fatal("expected Batch Execution panel")
+	}
+
+	// 3. Port Forwards tab.
+	a.ss.sshExtras.tab = "forwards"
+	tt.Frame()
+	if err := tt.Click("New Forward"); err != nil {
+		t.Fatalf("click New Forward: %v", err)
+	}
+	tt.Frame()
+	a.ss.sshExtras.fwdName = "Postgres Tunnel"
+	a.ss.sshExtras.fwdProfileID = "p1"
+	a.ss.sshExtras.fwdLocalPort = "15432"
+	a.ss.sshExtras.fwdRemoteHost = "127.0.0.1"
+	a.ss.sshExtras.fwdRemotePort = "5432"
+	if err := tt.Click("Save"); err != nil {
+		t.Fatalf("click Save forward: %v", err)
+	}
+	tt.Frame()
+	if len(a.sshForwards) != 1 || a.sshForwards[0].LocalPort != 15432 {
+		t.Fatalf("expected saved port forward, got %+v", a.sshForwards)
+	}
+
+	// 4. Backup tab renders export & restore sections cleanly.
+	a.ss.sshExtras.tab = "backup"
+	tt.Frame()
+	if !tt.HasText("Export Backup") || !tt.HasText("Restore Backup") {
+		t.Fatal("expected Export Backup and Restore Backup sections")
+	}
+}
+
+func TestSSHMonitorGPUAndDockerUI(t *testing.T) {
+	a := testApp(t)
+	sshPane := proto.Pane{
+		ID: "ssh-gpu-1", Shell: "ssh", Dir: "/srv", Status: proto.Idle, Progress: -1,
+		SSH: &proto.SSHPane{
+			ProfileID: "p1", Name: "gpu-node-01", Host: "10.10.0.8", User: "root",
+			State: "connected", Home: "/root",
+		},
+	}
+	a.st = proto.State{
+		Projects: []proto.Project{{ID: "proj-ssh", Name: "SSH", SSH: true}},
+		Sessions: []proto.Session{{
+			ID: "s-gpu", Project: "proj-ssh", Name: "gpu-node-01",
+			Pane: sshPane, Panes: []proto.Pane{sshPane}, Focus: sshPane.ID,
+		}},
+	}
+	a.mergeState(a.local(), a.st)
+	a.selected = "s-gpu"
+	a.prefs.Side = sideMonitor
+	a.prefs.SideTab = sideMonitor
+
+	mp := a.monitorPaneState(sshPane.ID)
+	mp.fetched = time.Now()
+	mp.stats = &proto.SSHStats{
+		Timestamp:  time.Now().UnixMilli(),
+		Hostname:   "gpu-node-01",
+		OS:         "Ubuntu 24.04 LTS",
+		CPUCores:   16,
+		CPUPercent: 22.0,
+		MemTotal:   64 << 30,
+		MemUsed:    16 << 30,
+		GPUs: []proto.SSHGPUStat{
+			{Index: 0, Name: "NVIDIA RTX 4090", UtilPct: 78, MemUsedMB: 18432, MemTotalMB: 24576, TempC: 67},
+		},
+		DockerState: "ok",
+		Containers: []proto.SSHContainerStat{
+			{ID: "abc123def456", Name: "vllm-server", Image: "vllm/vllm-openai:latest", State: "running", Status: "Up 3 hours"},
+			{ID: "fed654cba321", Name: "redis-cache", Image: "redis:7", State: "exited", Status: "Exited (0)"},
+		},
+		TopProcs: []proto.SSHProcStat{
+			{PID: 4001, Name: "python3", CPU: 85.2, Mem: 12.1},
+			{PID: 1020, Name: "postgres", CPU: 4.0, Mem: 35.4},
+		},
+	}
+
+	tt := ui.NewTester(a.view, 1280, 900)
+	tt.Frame()
+	if !tt.HasText("NVIDIA RTX 4090") || !tt.HasText("vllm-server") || !tt.HasText("redis-cache") {
+		t.Fatal("expected GPU card and Docker containers in Monitor panel")
+	}
+
+	// Sort switch by MEM and PID renders cleanly.
+	mp.procSort = "mem"
+	tt.Frame()
+	mp.procSort = "pid"
+	tt.Frame()
+
+	// Permission denied Docker state renders cleanly.
+	mp.stats.DockerState = "denied"
+	mp.stats.Containers = nil
+	tt.Frame()
+	if !tt.HasText("docker group") {
+		t.Fatal("expected Docker permission denied hint")
+	}
+}
+
+func TestMCPApprovalDialogAndSettingsUI(t *testing.T) {
+	a := testApp(t)
+	a.sshProfiles = []sshprofile.Profile{
+		{ID: "p1", Name: "Prod Web", Host: "10.0.0.5", Port: 22, User: "deploy"},
+	}
+	a.sshLoaded = true
+
+	// 1. High-risk approval hides "Always Allow" and "Allow 1 Hour".
+	a.handleMCPApproval(proto.MCPApprovalRequest{
+		ID:      "req-high",
+		Agent:   "claude-code",
+		Tool:    "execute_command",
+		Task:    "Clean old logs",
+		Targets: []string{"Prod Web"},
+		Command: "rm -rf /var/log/old",
+		Risk:    "high",
+	})
+	tt := ui.NewTester(a.view, 1180, 720)
+	tt.Frame()
+	if !tt.HasText("AI Agent SSH Approval") || !tt.HasText("HIGH RISK") || !tt.HasText("rm -rf /var/log/old") {
+		t.Fatal("expected high-risk MCP approval dialog content")
+	}
+	if tt.HasText("Always Allow") || tt.HasText("Allow 1 Hour") {
+		t.Fatal("high-risk MCP approval must NEVER offer Always Allow or Allow 1 Hour")
+	}
+	if err := tt.Click("Deny"); err != nil {
+		t.Fatalf("click Deny: %v", err)
+	}
+	tt.Frame()
+	if len(a.mcpApprovals) != 0 {
+		t.Fatalf("expected approval queue drained after Deny, got %d", len(a.mcpApprovals))
+	}
+
+	// 2. Read/Modify approval offers all 4 decision buttons.
+	a.handleMCPApproval(proto.MCPApprovalRequest{
+		ID:      "req-read",
+		Agent:   "codex",
+		Tool:    "execute_command",
+		Task:    "Inspect nginx status",
+		Targets: []string{"Prod Web"},
+		Command: "systemctl status nginx",
+		Risk:    "read",
+	})
+	tt.Frame()
+	if !tt.HasText("Allow Once") || !tt.HasText("Allow 1 Hour") || !tt.HasText("Always Allow") {
+		t.Fatal("expected all allow options for read-risk MCP approval")
+	}
+	if err := tt.Click("Allow Once"); err != nil {
+		t.Fatalf("click Allow Once: %v", err)
+	}
+	tt.Frame()
+	if len(a.mcpApprovals) != 0 {
+		t.Fatalf("expected approval queue drained after Allow Once, got %d", len(a.mcpApprovals))
+	}
+
+	// 3. Settings › Agents MCP section renders policy, trusted agent, and audit activity.
+	a.ss.page = "agents"
+	a.ss.mcp = mcpUIState{
+		loaded: true,
+		policy: proto.MCPPolicy{
+			Enabled: true,
+			AllowedAgents: []proto.MCPAllowedAgent{
+				{Agent: "claude-code", Always: true},
+			},
+		},
+		activities: []proto.MCPActivityEntry{
+			{
+				ID:          "act-1",
+				Timestamp:   time.Now().UnixMilli(),
+				Agent:       "claude-code",
+				Tool:        "execute_command",
+				ProfileID:   "p1",
+				ProfileName: "Prod Web",
+				Task:        "Check uptime",
+				Command:     "uptime",
+				Risk:        "read",
+				Outcome:     "ok",
+			},
+		},
+	}
+	st := ui.NewTester(a.settingsView, 920, 720)
+	st.Frame()
+	if !st.HasText("Built-in MCP Server") || !st.HasText("Agent Activity Audit Log") || !st.HasText("Check uptime") || !st.HasText("Revoke") {
+		t.Fatal("expected MCP settings section, trusted agent revoke button, and activity log row")
+	}
+}
+
+func TestSSHPaneToolbarAndCmdPopupUI(t *testing.T) {
+	a := testApp(t)
+	a.sshLoaded = true
+	a.sshSnippets = []sshprofile.Snippet{
+		{ID: "sn-1", Name: "Nginx Reload", Group: "Web", Command: "sudo nginx -t && sudo systemctl reload nginx"},
+	}
+	sshPane := proto.Pane{
+		ID: "ssh-tool-1", Shell: "ssh", Dir: "/etc/nginx", Status: proto.Idle, Progress: -1,
+		SSH: &proto.SSHPane{
+			ProfileID: "p1", Name: "Web01", Host: "10.0.0.1", User: "root",
+			State: "connected", Home: "/root", Encoding: "gb18030", Recording: true, LogPath: "/tmp/web01.log",
+		},
+	}
+	a.st = proto.State{
+		Projects: []proto.Project{{ID: "proj-ssh", Name: "SSH", SSH: true}},
+		Sessions: []proto.Session{{
+			ID: "s-tool", Project: "proj-ssh", Name: "Web01",
+			Pane: sshPane, Panes: []proto.Pane{sshPane}, Focus: sshPane.ID,
+		}},
+	}
+	a.mergeState(a.local(), a.st)
+	a.selected = "s-tool"
+
+	tt := ui.NewTester(a.view, 1200, 720)
+	tt.Frame()
+	if !tt.HasText("REC") || !tt.HasText("GBK") {
+		t.Fatal("expected active REC pill and GBK encoding badge in SSH pane header")
+	}
+
+	// Open Smart History & Snippets popup with both history and snippet rows.
+	a.sshCmdPop = sshCmdPopupState{
+		open:      true,
+		paneID:    sshPane.ID,
+		profileID: "p1",
+		history: []proto.SSHHistoryEntry{
+			{Command: "tail -n 100 /var/log/nginx/error.log", Count: 5},
+		},
+		reveal: true,
+	}
+	tt.Frame()
+	if !tt.HasText("tail -n 100 /var/log/nginx/error.log") || !tt.HasText("Nginx Reload") {
+		t.Fatal("expected history entry and snippet in Smart Command popup")
+	}
+	// Filter query narrows cleanly and closes cleanly.
+	a.sshCmdPop.query = "nginx"
+	tt.Frame()
+	a.sshCmdPop.open = false
+	tt.Frame()
+}

@@ -26,8 +26,11 @@ import (
 type sshProc struct {
 	pane *pane
 
-	pr *io.PipeReader
-	pw *io.PipeWriter
+	pr      *io.PipeReader
+	pw      *io.PipeWriter
+	outPipe *sshOutputPipe
+	tracker sshLineTracker
+	profID  string
 
 	cancel context.CancelFunc
 	exited chan struct{}
@@ -87,10 +90,12 @@ func (s *pane) startSSH(trustKeys []string) error {
 	cols, rows := s.info.Cols, s.info.Rows
 	s.mu.Unlock()
 
-	profiles, err := s.d.loadSSHProfiles()
+	cfg, err := s.d.loadSSHConfig()
 	if err != nil {
 		return err
 	}
+	profiles := cfg.Profiles
+	identities := cfg.Identities
 	prof := sshprofile.Find(profiles, profileID)
 	if prof == nil {
 		return fmt.Errorf("SSH profile %q not found", profileID)
@@ -107,13 +112,15 @@ func (s *pane) startSSH(trustKeys []string) error {
 	ctx, cancel := context.WithCancel(context.Background())
 	pr, pw := io.Pipe()
 	proc := &sshProc{
-		pane:   s,
-		pr:     pr,
-		pw:     pw,
-		cancel: cancel,
-		exited: make(chan struct{}),
-		cols:   max(cols, 1),
-		rows:   max(rows, 1),
+		pane:    s,
+		pr:      pr,
+		pw:      pw,
+		outPipe: newSSHOutputPipe(pw, prof.Encoding),
+		profID:  prof.ID,
+		cancel:  cancel,
+		exited:  make(chan struct{}),
+		cols:    max(cols, 1),
+		rows:    max(rows, 1),
 	}
 
 	s.mu.Lock()
@@ -152,13 +159,14 @@ func (s *pane) startSSH(trustKeys []string) error {
 		Color:     prof.Color,
 		JumpChain: jumpNames,
 		State:     "connecting",
+		Encoding:  prof.Encoding,
 	}
 	s.info.Dir = prof.RemoteDir
 	s.mu.Unlock()
 	s.d.changed()
 
 	go s.pump(proc)
-	go proc.run(ctx, *prof, profiles, slices.Clone(trustKeys))
+	go proc.run(ctx, *prof, profiles, identities, slices.Clone(trustKeys))
 	return nil
 }
 
@@ -166,7 +174,7 @@ func (p *sshProc) writeBanner(s string) {
 	_, _ = io.WriteString(p.pw, s)
 }
 
-func (p *sshProc) run(ctx context.Context, prof sshprofile.Profile, profiles []sshprofile.Profile, trustKeys []string) {
+func (p *sshProc) run(ctx context.Context, prof sshprofile.Profile, profiles []sshprofile.Profile, identities []sshprofile.Identity, trustKeys []string) {
 	finish := func(code int, errMsg string, prompt *proto.SSHHostKeyPrompt, reported bool) {
 		p.mu.Lock()
 		p.code = code
@@ -182,12 +190,16 @@ func (p *sshProc) run(ctx context.Context, prof sshprofile.Profile, profiles []s
 		if conn != nil {
 			_ = conn.Close()
 		}
+		if p.outPipe != nil {
+			p.outPipe.SetRecorder(nil)
+		}
 
 		p.pane.mu.Lock()
 		if p.pane.info.SSH != nil {
 			p.pane.info.SSH.State = "disconnected"
 			p.pane.info.SSH.Error = errMsg
 			p.pane.info.SSH.HostKeyPrompt = prompt
+			p.pane.info.SSH.Recording = false
 		}
 		p.pane.mu.Unlock()
 
@@ -198,6 +210,7 @@ func (p *sshProc) run(ctx context.Context, prof sshprofile.Profile, profiles []s
 	conn, err := sshconn.Dial(ctx, sshconn.DialOptions{
 		ProfileID:      prof.ID,
 		Profiles:       profiles,
+		Identities:     identities,
 		Secrets:        p.pane.d.sshSecretStore(),
 		KnownHostsPath: p.pane.d.sshKnownHostsPath(),
 		TrustHostKeys:  trustKeys,
@@ -271,8 +284,8 @@ func (p *sshProc) run(ctx context.Context, prof sshprofile.Profile, profiles []s
 		finish(1, err.Error(), nil, true)
 		return
 	}
-	sess.Stdout = p.pw
-	sess.Stderr = p.pw
+	sess.Stdout = p.outPipe
+	sess.Stderr = p.outPipe
 
 	p.mu.Lock()
 	if p.closed {
@@ -338,6 +351,8 @@ func (p *sshProc) run(ctx context.Context, prof sshprofile.Profile, profiles []s
 	// Discover remote home / working directory over SFTP asynchronously so
 	// the Files panel opens immediately at the remote home or configured dir.
 	go p.discoverRemoteHome(conn, prof.RemoteDir)
+	// Start any AutoStart port forwards attached to this profile.
+	go p.pane.d.startAutoForwards(prof.ID)
 
 	// Send optional initial cd / startup command.
 	if prof.RemoteDir != "" {
@@ -430,6 +445,19 @@ func (p *sshProc) Read(b []byte) (int, error) {
 	return p.pr.Read(b)
 }
 
+func (p *sshProc) setRecorder(rec *sessionRecorder) *sessionRecorder {
+	if p.outPipe == nil {
+		return nil
+	}
+	return p.outPipe.SetRecorder(rec)
+}
+
+func (p *sshProc) setEncoding(enc string) {
+	if p.outPipe != nil {
+		p.outPipe.SetEncoding(enc)
+	}
+}
+
 func (p *sshProc) Write(b []byte) (int, error) {
 	p.mu.Lock()
 	stdin := p.stdin
@@ -437,7 +465,23 @@ func (p *sshProc) Write(b []byte) (int, error) {
 	if stdin == nil {
 		return len(b), nil
 	}
-	return stdin.Write(b)
+	sensitive := p.outPipe != nil && p.outPipe.LastPromptSensitive()
+	if cmds := p.tracker.Feed(b, sensitive); len(cmds) > 0 && p.profID != "" {
+		hs := p.pane.d.historyStore()
+		for _, cmd := range cmds {
+			hs.Record(p.profID, cmd)
+		}
+	}
+	out := b
+	if p.outPipe != nil {
+		if enc := p.outPipe.Encoding(); enc != "" {
+			out = encodeSSHInput(enc, b)
+		}
+	}
+	if _, err := stdin.Write(out); err != nil {
+		return 0, err
+	}
+	return len(b), nil
 }
 
 func (p *sshProc) Resize(cols, rows, cellW, cellH int) error {
@@ -505,6 +549,9 @@ func (p *sshProc) Close() error {
 	if conn != nil {
 		_ = conn.Close()
 	}
+	if p.outPipe != nil {
+		p.outPipe.SetRecorder(nil)
+	}
 	_ = p.pw.Close()
 	return nil
 }
@@ -515,10 +562,11 @@ func (p *sshProc) Kill() {
 
 // sshTest implements the `ssh.test` control RPC.
 func (d *Daemon) sshTest(p proto.SSHTestParams) (proto.SSHTestResult, error) {
-	profiles, err := d.loadSSHProfiles()
+	cfg, err := d.loadSSHConfig()
 	if err != nil {
 		return proto.SSHTestResult{}, err
 	}
+	profiles := cfg.Profiles
 	chain, err := sshprofile.ResolveJumpChain(p.ProfileID, profiles)
 	if err != nil {
 		return proto.SSHTestResult{OK: false, Error: err.Error()}, nil
@@ -532,6 +580,7 @@ func (d *Daemon) sshTest(p proto.SSHTestParams) (proto.SSHTestResult, error) {
 	dur, err := sshconn.Test(ctx, sshconn.DialOptions{
 		ProfileID:      p.ProfileID,
 		Profiles:       profiles,
+		Identities:     cfg.Identities,
 		Secrets:        d.sshSecretStore(),
 		KnownHostsPath: d.sshKnownHostsPath(),
 		TrustHostKeys:  p.TrustHostKeys,

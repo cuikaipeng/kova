@@ -2,6 +2,7 @@ package daemon
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -11,6 +12,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/pkg/sftp"
@@ -22,6 +24,13 @@ import (
 var errSFTPCanceled = errors.New("transfer canceled")
 
 const sftpProgressInterval = 80 * time.Millisecond
+
+// Multi-stream resumable download thresholds (vars so unit tests can exercise
+// multi-stream chunking and checkpoint resume without multi-megabyte fixtures).
+var (
+	sftpMultiStreamMinSize   int64 = 4 << 20 // 4 MiB
+	sftpMultiStreamChunkSize int64 = 1 << 20 // 1 MiB
+)
 
 func (d *Daemon) registerSFTPTransfer(id string) (context.Context, func()) {
 	ctx, cancel := context.WithCancel(context.Background())
@@ -65,6 +74,7 @@ func (d *Daemon) emitSFTPProgress(ev proto.SFTPProgress) {
 }
 
 type sftpTracker struct {
+	mu         sync.Mutex
 	d          *Daemon
 	ev         proto.SFTPProgress
 	startedAt  time.Time
@@ -89,30 +99,47 @@ func newSFTPTracker(d *Daemon, id, pane, direction, label string) *sftpTracker {
 }
 
 func (t *sftpTracker) setTotals(files int, bytes int64) {
+	t.mu.Lock()
 	t.ev.FilesTotal = files
 	t.ev.BytesTotal = bytes
-	t.emit(true)
+	t.emitLocked(true)
+	t.mu.Unlock()
+}
+
+func (t *sftpTracker) setMeta(streams int, resumed bool) {
+	t.mu.Lock()
+	t.ev.Streams = streams
+	t.ev.Resumed = resumed
+	t.emitLocked(true)
+	t.mu.Unlock()
 }
 
 func (t *sftpTracker) startFile(rel string) {
+	t.mu.Lock()
 	t.ev.CurrentFile = rel
-	t.emit(true)
+	t.emitLocked(true)
+	t.mu.Unlock()
 }
 
 func (t *sftpTracker) addBytes(n int64) {
 	if n <= 0 {
 		return
 	}
+	t.mu.Lock()
 	t.ev.BytesDone += n
-	t.emit(false)
+	t.emitLocked(false)
+	t.mu.Unlock()
 }
 
 func (t *sftpTracker) finishFile() {
+	t.mu.Lock()
 	t.ev.FilesDone++
-	t.emit(true)
+	t.emitLocked(true)
+	t.mu.Unlock()
 }
 
 func (t *sftpTracker) finish(err error) {
+	t.mu.Lock()
 	t.ev.Done = true
 	if err != nil {
 		if errors.Is(err, errSFTPCanceled) || errors.Is(err, context.Canceled) {
@@ -134,10 +161,12 @@ func (t *sftpTracker) finish(err error) {
 		}
 	}
 	t.ev.SpeedBps = t.emaSpeed
-	t.d.emitSFTPProgress(t.ev)
+	ev := t.ev
+	t.mu.Unlock()
+	t.d.emitSFTPProgress(ev)
 }
 
-func (t *sftpTracker) emit(force bool) {
+func (t *sftpTracker) emitLocked(force bool) {
 	now := time.Now()
 	dt := now.Sub(t.lastEmitAt)
 	if !force && dt < sftpProgressInterval {
@@ -157,7 +186,8 @@ func (t *sftpTracker) emit(force bool) {
 		t.lastBytes = t.ev.BytesDone
 	}
 	t.ev.SpeedBps = t.emaSpeed
-	t.d.emitSFTPProgress(t.ev)
+	ev := t.ev
+	t.d.emitSFTPProgress(ev)
 }
 
 func copyWithProgress(ctx context.Context, dst io.Writer, src io.Reader, onChunk func(int64)) (int64, error) {
@@ -684,7 +714,7 @@ func sftpUploadOne(ctx context.Context, sc *sftp.Client, localPath, remotePath, 
 }
 
 func (d *Daemon) sftpDownload(p proto.SFTPDownloadParams) (proto.SFTPTransferResult, error) {
-	_, sc, home, err := d.sshSFTP(p.Pane)
+	pn, sc, home, err := d.sshSFTP(p.Pane)
 	if err != nil {
 		return proto.SFTPTransferResult{}, err
 	}
@@ -699,6 +729,13 @@ func (d *Daemon) sftpDownload(p proto.SFTPDownloadParams) (proto.SFTPTransferRes
 	ctx, done := d.registerSFTPTransfer(id)
 	defer done()
 
+	streams := 4
+	pn.mu.Lock()
+	if pn.info.SSH != nil && len(pn.info.SSH.JumpChain) > 0 {
+		streams = 2
+	}
+	pn.mu.Unlock()
+
 	base := path.Base(remotePath)
 	tr := newSFTPTracker(d, id, p.Pane, "download", base)
 	var transferErr error
@@ -712,14 +749,22 @@ func (d *Daemon) sftpDownload(p proto.SFTPDownloadParams) (proto.SFTPTransferRes
 	tr.setTotals(filesTotal, bytesTotal)
 
 	var res proto.SFTPTransferResult
-	if err := sftpDownloadOne(ctx, sc, remotePath, p.LocalPath, base, tr, &res); err != nil {
+	if err := sftpDownloadOne(ctx, sc, remotePath, p.LocalPath, base, streams, tr, &res); err != nil {
 		transferErr = err
 		return res, err
 	}
 	return res, nil
 }
 
-func sftpDownloadOne(ctx context.Context, sc *sftp.Client, remotePath, localPath, rel string, tr *sftpTracker, res *proto.SFTPTransferResult) error {
+type sftpPartMeta struct {
+	RemotePath string `json:"remotePath"`
+	Size       int64  `json:"size"`
+	ModTime    int64  `json:"modTime"`
+	ChunkSize  int64  `json:"chunkSize"`
+	Done       []bool `json:"done"`
+}
+
+func sftpDownloadOne(ctx context.Context, sc *sftp.Client, remotePath, localPath, rel string, streams int, tr *sftpTracker, res *proto.SFTPTransferResult) error {
 	if ctx.Err() != nil {
 		return errSFTPCanceled
 	}
@@ -736,7 +781,7 @@ func sftpDownloadOne(ctx context.Context, sc *sftp.Client, remotePath, localPath
 			return err
 		}
 		for _, e := range entries {
-			if err := sftpDownloadOne(ctx, sc, path.Join(remotePath, e.Name()), filepath.Join(localPath, e.Name()), path.Join(rel, e.Name()), tr, res); err != nil {
+			if err := sftpDownloadOne(ctx, sc, path.Join(remotePath, e.Name()), filepath.Join(localPath, e.Name()), path.Join(rel, e.Name()), streams, tr, res); err != nil {
 				return err
 			}
 		}
@@ -745,16 +790,20 @@ func sftpDownloadOne(ctx context.Context, sc *sftp.Client, remotePath, localPath
 	if err := os.MkdirAll(filepath.Dir(localPath), 0o755); err != nil {
 		return err
 	}
+	perm := st.Mode().Perm()
+	if perm == 0 {
+		perm = fs.FileMode(0o644)
+	}
+	if st.Size() >= sftpMultiStreamMinSize && streams > 1 {
+		return sftpDownloadResumableMultiStream(ctx, sc, remotePath, localPath, rel, st, perm, streams, tr, res)
+	}
+
 	tr.startFile(rel)
 	in, err := sc.Open(remotePath)
 	if err != nil {
 		return err
 	}
 	defer in.Close()
-	perm := st.Mode().Perm()
-	if perm == 0 {
-		perm = fs.FileMode(0o644)
-	}
 	tmp := localPath + ".kova-dl-" + newID()
 	out, err := os.OpenFile(tmp, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, perm)
 	if err != nil {
@@ -773,6 +822,338 @@ func sftpDownloadOne(ctx context.Context, sc *sftp.Client, remotePath, localPath
 	if err := os.Rename(tmp, localPath); err != nil {
 		_ = os.Remove(tmp)
 		return err
+	}
+	res.Files++
+	res.Bytes += n
+	tr.finishFile()
+	return nil
+}
+
+func sftpDownloadResumableMultiStream(ctx context.Context, sc *sftp.Client, remotePath, localPath, rel string, st os.FileInfo, perm fs.FileMode, streams int, tr *sftpTracker, res *proto.SFTPTransferResult) error {
+	size := st.Size()
+	modTime := st.ModTime().Truncate(time.Second).UnixMilli()
+	chunkSize := sftpMultiStreamChunkSize
+	if chunkSize <= 0 {
+		chunkSize = 1 << 20
+	}
+	numChunks := int((size + chunkSize - 1) / chunkSize)
+	if numChunks < 2 {
+		streams = 1
+	} else if streams > numChunks {
+		streams = numChunks
+	}
+
+	partPath := localPath + ".kova-part"
+	metaPath := partPath + ".meta"
+
+	meta := sftpPartMeta{
+		RemotePath: remotePath,
+		Size:       size,
+		ModTime:    modTime,
+		ChunkSize:  chunkSize,
+		Done:       make([]bool, numChunks),
+	}
+	resumed := false
+	if raw, err := os.ReadFile(metaPath); err == nil {
+		var saved sftpPartMeta
+		if json.Unmarshal(raw, &saved) == nil &&
+			saved.RemotePath == remotePath &&
+			saved.Size == size &&
+			saved.ModTime == modTime &&
+			saved.ChunkSize == chunkSize &&
+			len(saved.Done) == numChunks {
+			if pst, perr := os.Stat(partPath); perr == nil && pst.Size() == size {
+				meta = saved
+				resumed = true
+			}
+		}
+	}
+
+	flags := os.O_CREATE | os.O_RDWR
+	if !resumed {
+		flags |= os.O_TRUNC
+	}
+	partFile, err := os.OpenFile(partPath, flags, perm)
+	if err != nil {
+		return err
+	}
+	if !resumed {
+		if err := partFile.Truncate(size); err != nil {
+			_ = partFile.Close()
+			_ = os.Remove(partPath)
+			return err
+		}
+	}
+
+	var metaMu sync.Mutex
+	saveMeta := func() {
+		metaMu.Lock()
+		b, err := json.Marshal(meta)
+		metaMu.Unlock()
+		if err == nil {
+			_ = os.WriteFile(metaPath, b, 0o600)
+		}
+	}
+
+	var pending []int
+	var alreadyBytes int64
+	for i := 0; i < numChunks; i++ {
+		if meta.Done[i] {
+			start := int64(i) * chunkSize
+			end := min(start+chunkSize, size)
+			alreadyBytes += end - start
+		} else {
+			pending = append(pending, i)
+		}
+	}
+
+	tr.setMeta(streams, resumed && alreadyBytes > 0)
+	tr.startFile(rel)
+	if alreadyBytes > 0 {
+		tr.addBytes(alreadyBytes)
+	}
+	saveMeta()
+
+	workCh := make(chan int, len(pending))
+	for _, idx := range pending {
+		workCh <- idx
+	}
+	close(workCh)
+
+	runCtx, cancelWorkers := context.WithCancel(ctx)
+	defer cancelWorkers()
+
+	var (
+		wg       sync.WaitGroup
+		errMu    sync.Mutex
+		firstErr error
+	)
+	setErr := func(e error) {
+		errMu.Lock()
+		if firstErr == nil {
+			firstErr = e
+		}
+		errMu.Unlock()
+		cancelWorkers()
+	}
+
+	for w := 0; w < streams; w++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			rf, err := sc.Open(remotePath)
+			if err != nil {
+				setErr(err)
+				return
+			}
+			defer rf.Close()
+			buf := make([]byte, 64<<10)
+			for idx := range workCh {
+				if runCtx.Err() != nil {
+					if ctx.Err() != nil {
+						setErr(errSFTPCanceled)
+					}
+					return
+				}
+				start := int64(idx) * chunkSize
+				end := min(start+chunkSize, size)
+				if err := downloadChunkWithRetry(runCtx, rf, partFile, start, end, buf, tr.addBytes); err != nil {
+					if ctx.Err() != nil {
+						setErr(errSFTPCanceled)
+					} else {
+						setErr(err)
+					}
+					return
+				}
+				metaMu.Lock()
+				meta.Done[idx] = true
+				metaMu.Unlock()
+				saveMeta()
+			}
+		}()
+	}
+	wg.Wait()
+	cerr := partFile.Close()
+
+	if firstErr != nil {
+		if errors.Is(firstErr, errSFTPCanceled) {
+			_ = os.Remove(partPath)
+			_ = os.Remove(metaPath)
+		} else {
+			saveMeta()
+		}
+		return firstErr
+	}
+	if cerr != nil {
+		return cerr
+	}
+	if err := os.Rename(partPath, localPath); err != nil {
+		return err
+	}
+	_ = os.Remove(metaPath)
+	res.Files++
+	res.Bytes += size
+	tr.finishFile()
+	return nil
+}
+
+func downloadChunkWithRetry(ctx context.Context, rf *sftp.File, dst *os.File, start, end int64, buf []byte, onBytes func(int64)) error {
+	var lastErr error
+	for attempt := 0; attempt < 2; attempt++ {
+		if ctx.Err() != nil {
+			return errSFTPCanceled
+		}
+		off := start
+		var credited int64
+		for off < end {
+			if ctx.Err() != nil {
+				return errSFTPCanceled
+			}
+			want := min(int64(len(buf)), end-off)
+			n, rerr := rf.ReadAt(buf[:want], off)
+			if n > 0 {
+				if _, werr := dst.WriteAt(buf[:n], off); werr != nil {
+					return werr
+				}
+				off += int64(n)
+				credited += int64(n)
+				if onBytes != nil {
+					onBytes(int64(n))
+				}
+			}
+			if rerr != nil {
+				if errors.Is(rerr, io.EOF) && off >= end {
+					break
+				}
+				lastErr = rerr
+				break
+			}
+		}
+		if off >= end {
+			return nil
+		}
+		_ = credited
+	}
+	if lastErr != nil {
+		return lastErr
+	}
+	return io.ErrUnexpectedEOF
+}
+
+// sftpCopy streams files and directories directly between two connected SSH
+// panes (Remote ↔ Remote) without touching local disk.
+func (d *Daemon) sftpCopy(p proto.SFTPCopyParams) (proto.SFTPTransferResult, error) {
+	if len(p.SrcPaths) == 0 {
+		return proto.SFTPTransferResult{}, errors.New("at least one source path is required")
+	}
+	_, srcSC, srcHome, err := d.sshSFTP(p.SrcPane)
+	if err != nil {
+		return proto.SFTPTransferResult{}, fmt.Errorf("source: %w", err)
+	}
+	_, dstSC, dstHome, err := d.sshSFTP(p.DstPane)
+	if err != nil {
+		return proto.SFTPTransferResult{}, fmt.Errorf("destination: %w", err)
+	}
+	id := p.TransferID
+	if id == "" {
+		id = newID()
+	}
+	ctx, done := d.registerSFTPTransfer(id)
+	defer done()
+
+	label := path.Base(p.SrcPaths[0])
+	if len(p.SrcPaths) > 1 {
+		label = fmt.Sprintf("%s (+%d)", label, len(p.SrcPaths)-1)
+	}
+	tr := newSFTPTracker(d, id, p.DstPane, "upload", label)
+	var transferErr error
+	defer func() { tr.finish(transferErr) }()
+
+	dstDir := sftpResolvePath(p.DstDir, "", dstHome)
+	if err := dstSC.MkdirAll(dstDir); err != nil {
+		transferErr = err
+		return proto.SFTPTransferResult{}, err
+	}
+
+	var totalFiles int
+	var totalBytes int64
+	resolved := make([]string, len(p.SrcPaths))
+	for i, sp := range p.SrcPaths {
+		resolved[i] = sftpResolvePath(sp, "", srcHome)
+		f, b, err := countRemoteTransfer(ctx, srcSC, resolved[i])
+		if err != nil {
+			transferErr = err
+			return proto.SFTPTransferResult{}, err
+		}
+		totalFiles += f
+		totalBytes += b
+	}
+	tr.setTotals(totalFiles, totalBytes)
+
+	var res proto.SFTPTransferResult
+	for _, sp := range resolved {
+		base := path.Base(sp)
+		if err := sftpCopyOne(ctx, srcSC, dstSC, sp, path.Join(dstDir, base), base, p.Overwrite, tr, &res); err != nil {
+			transferErr = err
+			return res, err
+		}
+	}
+	return res, nil
+}
+
+func sftpCopyOne(ctx context.Context, srcSC, dstSC *sftp.Client, srcPath, dstPath, rel string, overwrite bool, tr *sftpTracker, res *proto.SFTPTransferResult) error {
+	if ctx.Err() != nil {
+		return errSFTPCanceled
+	}
+	st, err := srcSC.Stat(srcPath)
+	if err != nil {
+		return err
+	}
+	if st.IsDir() {
+		if err := dstSC.MkdirAll(dstPath); err != nil {
+			return err
+		}
+		entries, err := srcSC.ReadDir(srcPath)
+		if err != nil {
+			return err
+		}
+		for _, e := range entries {
+			if err := sftpCopyOne(ctx, srcSC, dstSC, path.Join(srcPath, e.Name()), path.Join(dstPath, e.Name()), path.Join(rel, e.Name()), overwrite, tr, res); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	if !overwrite {
+		if _, err := dstSC.Stat(dstPath); err == nil {
+			tr.addBytes(st.Size())
+			tr.finishFile()
+			return nil
+		}
+	}
+	tr.startFile(rel)
+	in, err := srcSC.Open(srcPath)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	out, err := dstSC.OpenFile(dstPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC)
+	if err != nil {
+		return err
+	}
+	n, err := copyWithProgress(ctx, out, in, tr.addBytes)
+	cerr := out.Close()
+	if err != nil {
+		if errors.Is(err, errSFTPCanceled) {
+			_ = dstSC.Remove(dstPath)
+		}
+		return err
+	}
+	if cerr != nil {
+		return cerr
+	}
+	if perm := st.Mode().Perm(); perm != 0 {
+		_ = dstSC.Chmod(dstPath, perm)
 	}
 	res.Files++
 	res.Bytes += n

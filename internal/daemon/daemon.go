@@ -37,6 +37,8 @@ import (
 	"kero/internal/secret"
 	"kero/internal/settings"
 	"kero/internal/shell"
+	"kero/internal/sshactivity"
+	"kero/internal/sshhistory"
 	"kero/internal/sshprofile"
 	"kero/internal/update"
 )
@@ -88,12 +90,25 @@ type Daemon struct {
 
 	// Optional overrides for SSH testing; nil uses the default disk/keychain stores.
 	sshProfiles      func() ([]sshprofile.Profile, error)
+	sshConfig        func() (sshprofile.Config, error)
 	sshSecrets       secret.Store
 	sshKnownHosts    string
 	sftpProgressHook func(proto.SFTPProgress)
 
 	sftpMu      sync.Mutex
 	sftpCancels map[string]context.CancelFunc
+
+	fwdMu    sync.Mutex
+	forwards map[string]*activeForward
+
+	histMu     sync.Mutex
+	sshHistory *sshhistory.Store
+	sshHistDir string // optional test override
+
+	mcpMu      sync.Mutex
+	mcpStore   *sshactivity.Store
+	mcpDir     string // optional test override
+	mcpPending map[string]chan proto.MCPApprovalDecision
 }
 
 // Options are how kerod runs.
@@ -307,7 +322,12 @@ func localPeer(c net.Conn) string {
 	return "local"
 }
 
-func (d *Daemon) stop() { d.quitOnce.Do(func() { close(d.quit) }) }
+func (d *Daemon) stop() {
+	d.quitOnce.Do(func() {
+		d.stopAllForwards()
+		close(d.quit)
+	})
+}
 
 // linkCLI keeps bin/kero pointing at this executable (package clilink),
 // which sessions have on their PATH: the kero CLI, for agents to drive

@@ -4,20 +4,16 @@
 package sshprofile
 
 import (
-	"bytes"
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
 	"fmt"
 	"net"
-	"os"
 	"os/user"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
-
-	"github.com/BurntSushi/toml"
 
 	"kero/internal/settings"
 )
@@ -56,10 +52,12 @@ type Profile struct {
 	Port          int        `toml:"port,omitempty" json:"port,omitempty"`
 	User          string     `toml:"user,omitempty" json:"user,omitempty"`
 	Auth          AuthMethod `toml:"auth,omitempty" json:"auth,omitempty"`
+	IdentityID    string     `toml:"identity_id,omitempty" json:"identityId,omitempty"`
 	KeyPath       string     `toml:"key_path,omitempty" json:"keyPath,omitempty"`
 	JumpHost      string     `toml:"jump_host,omitempty" json:"jumpHost,omitempty"`
 	RemoteDir     string     `toml:"remote_dir,omitempty" json:"remoteDir,omitempty"`
 	StartupCmd    string     `toml:"startup_cmd,omitempty" json:"startupCmd,omitempty"`
+	Encoding      string     `toml:"encoding,omitempty" json:"encoding,omitempty"`
 	KeepAlive     int        `toml:"keep_alive,omitempty" json:"keepAlive,omitempty"`
 	ForwardAgent  bool       `toml:"forward_agent,omitempty" json:"forwardAgent,omitempty"`
 	InsecureHost  bool       `toml:"insecure_host,omitempty" json:"insecureHost,omitempty"`
@@ -67,9 +65,16 @@ type Profile struct {
 	HasPassphrase bool       `toml:"has_passphrase,omitempty" json:"hasPassphrase,omitempty"`
 }
 
-type fileDoc struct {
-	Profiles []Profile `toml:"profile"`
+// Config is the complete document stored in ssh.toml: SSH server profiles,
+// reusable credential identities, command snippets, and port-forward rules.
+type Config struct {
+	Profiles     []Profile     `toml:"profile" json:"profiles"`
+	Identities   []Identity    `toml:"identity,omitempty" json:"identities,omitempty"`
+	Snippets     []Snippet     `toml:"snippet,omitempty" json:"snippets,omitempty"`
+	PortForwards []PortForward `toml:"port_forward,omitempty" json:"portForwards,omitempty"`
 }
+
+type fileDoc = Config
 
 // Path returns the path to ssh.toml alongside Kero's config file.
 func Path() string {
@@ -93,10 +98,12 @@ func (p *Profile) Normalize() {
 	p.Color = strings.TrimSpace(p.Color)
 	p.Host = strings.TrimSpace(p.Host)
 	p.User = strings.TrimSpace(p.User)
+	p.IdentityID = strings.TrimSpace(p.IdentityID)
 	p.KeyPath = strings.TrimSpace(p.KeyPath)
 	p.JumpHost = strings.TrimSpace(p.JumpHost)
 	p.RemoteDir = strings.TrimSpace(p.RemoteDir)
 	p.StartupCmd = strings.TrimSpace(p.StartupCmd)
+	p.Encoding = NormalizeEncoding(p.Encoding)
 	if p.Port <= 0 {
 		p.Port = 22
 	}
@@ -262,60 +269,26 @@ func Load() ([]Profile, error) {
 
 // LoadFrom reads SSH profiles from path.
 func LoadFrom(path string) ([]Profile, error) {
-	raw, err := os.ReadFile(path)
+	cfg, err := LoadConfigFrom(path)
 	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			return nil, nil
-		}
 		return nil, err
 	}
-	var doc fileDoc
-	if _, err := toml.Decode(string(raw), &doc); err != nil {
-		return nil, fmt.Errorf("parsing %s: %w", path, err)
-	}
-	seen := map[string]bool{}
-	out := make([]Profile, 0, len(doc.Profiles))
-	for _, p := range doc.Profiles {
-		p.Normalize()
-		if p.Host == "" {
-			continue
-		}
-		if p.ID == "" || seen[p.ID] {
-			p.ID = NewID()
-		}
-		seen[p.ID] = true
-		out = append(out, p)
-	}
-	return out, nil
+	return cfg.Profiles, nil
 }
 
-// Save writes profiles to the default ssh.toml path atomically.
+// Save writes profiles to the default ssh.toml path atomically, preserving any
+// saved identities, snippets, and port forwards.
 func Save(profiles []Profile) error {
 	return SaveTo(Path(), profiles)
 }
 
-// SaveTo writes profiles to path atomically with 0600 permissions.
+// SaveTo writes profiles to path atomically with 0600 permissions, preserving
+// any saved identities, snippets, and port forwards in the same file.
 func SaveTo(path string, profiles []Profile) error {
-	clean := make([]Profile, 0, len(profiles))
-	for _, p := range profiles {
-		p.Normalize()
-		if p.ID == "" {
-			p.ID = NewID()
-		}
-		clean = append(clean, p)
+	cfg, err := LoadConfigFrom(path)
+	if err != nil {
+		cfg = Config{}
 	}
-	var buf bytes.Buffer
-	buf.WriteString("# Kova SSH server profiles (passwords are stored in your OS keychain).\n\n")
-	enc := toml.NewEncoder(&buf)
-	if err := enc.Encode(fileDoc{Profiles: clean}); err != nil {
-		return err
-	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return err
-	}
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, buf.Bytes(), 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, path)
+	cfg.Profiles = profiles
+	return SaveConfigTo(path, cfg)
 }

@@ -182,6 +182,8 @@ func (a *App) view(c *ui.Context) {
 	}
 	a.paletteView(c, pal)
 	a.sshQuickView(c, pal)
+	a.sshCmdPopupView(c, pal)
+	a.mcpApprovalView(c, pal)
 	a.pickerView(c, pal)
 	a.confirmView(c, pal)
 	a.worktreeView(c, pal)

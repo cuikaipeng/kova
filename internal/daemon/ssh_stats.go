@@ -36,22 +36,34 @@ func (c cpuTicks) nonIdle() uint64 {
 }
 
 type sshStatsPrev struct {
-	at        time.Time
-	cpu       cpuTicks
-	netRx     uint64
-	netTx     uint64
-	ifaceRx   map[string]uint64
-	ifaceTx   map[string]uint64
+	at            time.Time
+	cpu           cpuTicks
+	netRx         uint64
+	netTx         uint64
+	ifaceRx       map[string]uint64
+	ifaceTx       map[string]uint64
+	gpuChecked    bool
+	hasGPU        bool
+	dockerChecked bool
+	dockerState   string // "", "ok", "missing", "denied"
 }
 
 // sshStatsProbeCmd builds a single POSIX-sh command that prints structured host
 // metrics for Linux or macOS without requiring any third-party remote agent.
 // It avoids single quotes and exclamation marks so it executes cleanly under
 // any remote login shell (sh, bash, zsh, fish, csh, tcsh).
-func sshStatsProbeCmd(needCPUDelta bool) string {
+func sshStatsProbeCmd(needCPUDelta, probeGPU, probeDocker bool) string {
 	cpu2 := ""
 	if needCPUDelta {
 		cpu2 = `(sleep 0.2 2>/dev/null || sleep 1); echo ==KOVA:CPU2==; head -n 1 /proc/stat 2>/dev/null; `
+	}
+	gpuBlock := ""
+	if probeGPU {
+		gpuBlock = `echo ==KOVA:GPU==; if command -v nvidia-smi >/dev/null 2>&1; then nvidia-smi --query-gpu=index,name,utilization.gpu,memory.used,memory.total,temperature.gpu --format=csv,noheader,nounits 2>/dev/null || echo __NONE__; else echo __NONE__; fi; `
+	}
+	dockerBlock := ""
+	if probeDocker {
+		dockerBlock = `echo ==KOVA:DOCKER==; if command -v docker >/dev/null 2>&1; then docker ps -a --format "{{.ID}}|{{.Names}}|{{.Image}}|{{.State}}|{{.Status}}|{{.Ports}}" 2>&1 || echo __DOCKER_ERR__; else echo __NONE__; fi; `
 	}
 	linux := `echo ==KOVA:META==; uname -s; uname -r; uname -m; hostname 2>/dev/null || cat /proc/sys/kernel/hostname 2>/dev/null; ` +
 		`echo --OS--; grep -m1 ^PRETTY_NAME= /etc/os-release 2>/dev/null; ` +
@@ -64,7 +76,9 @@ func sshStatsProbeCmd(needCPUDelta bool) string {
 		`echo ==KOVA:MEM==; cat /proc/meminfo 2>/dev/null; ` +
 		`echo ==KOVA:DISK==; df -P -k 2>/dev/null; ` +
 		`echo ==KOVA:NET==; cat /proc/net/dev 2>/dev/null; ` +
-		`echo ==KOVA:PROCS==; (ps -eo pid=,pcpu=,pmem=,comm= --sort=-pcpu 2>/dev/null || ps -eo pid=,pcpu=,pmem=,comm= 2>/dev/null | sort -k2 -rn) | head -n 6; ` +
+		`echo ==KOVA:PROCS==; (ps -eo pid=,pcpu=,pmem=,comm= --sort=-pcpu 2>/dev/null || ps -eo pid=,pcpu=,pmem=,comm= 2>/dev/null | sort -k2 -rn) | head -n 18; ` +
+		gpuBlock +
+		dockerBlock +
 		`echo ==KOVA:END==`
 
 	darwin := `echo ==KOVA:META==; uname -s; uname -r; uname -m; hostname 2>/dev/null; ` +
@@ -79,7 +93,8 @@ func sshStatsProbeCmd(needCPUDelta bool) string {
 		`echo ==KOVA:DARWIN_MEM==; vm_stat 2>/dev/null; ` +
 		`echo ==KOVA:DISK==; df -P -k 2>/dev/null; ` +
 		`echo ==KOVA:DARWIN_NET==; netstat -ibn 2>/dev/null; ` +
-		`echo ==KOVA:PROCS==; ps -Ao pid=,pcpu=,pmem=,comm= -r 2>/dev/null | head -n 6; ` +
+		`echo ==KOVA:PROCS==; ps -Ao pid=,pcpu=,pmem=,comm= -r 2>/dev/null | head -n 18; ` +
+		dockerBlock +
 		`echo ==KOVA:END==`
 
 	return `sh -c 'if [ -r /proc/stat ]; then ` + linux + `; elif [ "$(uname -s)" = "Darwin" ]; then ` + darwin + `; else echo ==KOVA:UNSUPPORTED==; uname -s; fi'`
@@ -166,7 +181,9 @@ func (d *Daemon) sshStats(p proto.SSHStatsParams) (proto.SSHStats, error) {
 	defer cancel()
 
 	needDelta := prev == nil || !prev.cpu.valid
-	raw, err := execSSHCommand(ctx, client, sshStatsProbeCmd(needDelta))
+	probeGPU := prev == nil || !prev.gpuChecked || prev.hasGPU
+	probeDocker := prev == nil || !prev.dockerChecked || prev.dockerState == "ok"
+	raw, err := execSSHCommand(ctx, client, sshStatsProbeCmd(needDelta, probeGPU, probeDocker))
 	if err != nil {
 		return proto.SSHStats{}, err
 	}
@@ -233,6 +250,31 @@ func parseSSHStats(raw string, prev *sshStatsPrev, now time.Time) (proto.SSHStat
 	applyNetRates(&st, prev, next, now)
 	st.Disks = parseDFOutput(sections["DISK"])
 	st.TopProcs = parseTopProcs(sections["PROCS"])
+
+	if prev != nil {
+		next.gpuChecked = prev.gpuChecked
+		next.hasGPU = prev.hasGPU
+		next.dockerChecked = prev.dockerChecked
+		next.dockerState = prev.dockerState
+	}
+	if rawGPU, ok := sections["GPU"]; ok {
+		next.gpuChecked = true
+		gpus := parseNvidiaSMI(rawGPU)
+		st.GPUs = gpus
+		next.hasGPU = len(gpus) > 0
+	} else if isDarwin {
+		next.gpuChecked = true
+		next.hasGPU = false
+	}
+	if rawDocker, ok := sections["DOCKER"]; ok {
+		next.dockerChecked = true
+		containers, dstate := parseDockerPS(rawDocker)
+		st.Containers = containers
+		st.DockerState = dstate
+		next.dockerState = dstate
+	} else if prev != nil && prev.dockerChecked {
+		st.DockerState = prev.dockerState
+	}
 
 	return st, next, nil
 }
@@ -785,11 +827,174 @@ func parseTopProcs(raw string) []proto.SSHProcStat {
 			CPU:  math.Max(0, cpu),
 			Mem:  math.Max(0, mem),
 		})
-		if len(out) >= 5 {
+		if len(out) >= 15 {
 			break
 		}
 	}
 	return out
+}
+
+func parseNvidiaSMI(raw string) []proto.SSHGPUStat {
+	var out []proto.SSHGPUStat
+	for _, line := range strings.Split(raw, "\n") {
+		trim := strings.TrimSpace(line)
+		if trim == "" || trim == "__NONE__" {
+			continue
+		}
+		parts := strings.Split(trim, ",")
+		if len(parts) < 6 {
+			continue
+		}
+		idx, err := strconv.Atoi(strings.TrimSpace(parts[0]))
+		if err != nil {
+			continue
+		}
+		util, _ := strconv.ParseFloat(strings.TrimSpace(parts[2]), 64)
+		memUsed, _ := strconv.ParseFloat(strings.TrimSpace(parts[3]), 64)
+		memTotal, _ := strconv.ParseFloat(strings.TrimSpace(parts[4]), 64)
+		temp, _ := strconv.ParseFloat(strings.TrimSpace(parts[5]), 64)
+		out = append(out, proto.SSHGPUStat{
+			Index:      idx,
+			Name:       strings.TrimSpace(parts[1]),
+			UtilPct:    clampPct(util),
+			MemUsedMB:  math.Max(0, memUsed),
+			MemTotalMB: math.Max(0, memTotal),
+			TempC:      math.Max(0, temp),
+		})
+	}
+	return out
+}
+
+func parseDockerPS(raw string) ([]proto.SSHContainerStat, string) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "__NONE__" {
+		return nil, "missing"
+	}
+	if trimmed == "" {
+		return nil, "ok"
+	}
+	low := strings.ToLower(trimmed)
+	if strings.Contains(low, "permission denied") || strings.Contains(low, "got permission denied") {
+		return nil, "denied"
+	}
+	if strings.Contains(trimmed, "__DOCKER_ERR__") && !strings.Contains(trimmed, "|") {
+		if strings.Contains(low, "cannot connect to the docker daemon") || strings.Contains(low, "daemon running") {
+			return nil, "missing"
+		}
+		return nil, "denied"
+	}
+	var out []proto.SSHContainerStat
+	for _, line := range strings.Split(trimmed, "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || line == "__DOCKER_ERR__" || line == "__NONE__" {
+			continue
+		}
+		parts := strings.SplitN(line, "|", 6)
+		if len(parts) < 5 {
+			continue
+		}
+		c := proto.SSHContainerStat{
+			ID:     strings.TrimSpace(parts[0]),
+			Name:   strings.TrimSpace(parts[1]),
+			Image:  strings.TrimSpace(parts[2]),
+			State:  strings.ToLower(strings.TrimSpace(parts[3])),
+			Status: strings.TrimSpace(parts[4]),
+		}
+		if len(parts) >= 6 {
+			c.Ports = strings.TrimSpace(parts[5])
+		}
+		if c.ID != "" {
+			out = append(out, c)
+		}
+	}
+	slices.SortFunc(out, func(a, b proto.SSHContainerStat) int {
+		ar := a.State == "running"
+		br := b.State == "running"
+		if ar != br {
+			if ar {
+				return -1
+			}
+			return 1
+		}
+		return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name))
+	})
+	return out, "ok"
+}
+
+// sshProcKill sends SIGTERM (or SIGKILL when Force is true) to PID on the
+// SSH pane's host.
+func (d *Daemon) sshProcKill(p proto.SSHProcKillParams) error {
+	if p.PID <= 1 {
+		return fmt.Errorf("refusing to kill invalid PID %d", p.PID)
+	}
+	client, err := d.sshPaneClient(p.Pane)
+	if err != nil {
+		return err
+	}
+	sig := "-TERM"
+	if p.Force {
+		sig = "-KILL"
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	_, err = execSSHCommand(ctx, client, fmt.Sprintf("kill %s %d", sig, p.PID))
+	return err
+}
+
+// sshDockerAction starts, stops, or restarts a Docker container on the SSH pane's host.
+func (d *Daemon) sshDockerAction(p proto.SSHDockerActionParams) error {
+	action := strings.ToLower(strings.TrimSpace(p.Action))
+	switch action {
+	case "start", "stop", "restart":
+	default:
+		return fmt.Errorf("unsupported docker action %q", p.Action)
+	}
+	container := strings.TrimSpace(p.Container)
+	if !validDockerRef(container) {
+		return fmt.Errorf("invalid container reference %q", p.Container)
+	}
+	client, err := d.sshPaneClient(p.Pane)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	_, err = execSSHCommand(ctx, client, fmt.Sprintf("docker %s %s", action, container))
+	return err
+}
+
+func validDockerRef(s string) bool {
+	if s == "" || len(s) > 128 {
+		return false
+	}
+	for i, r := range s {
+		ok := (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9')
+		if i > 0 {
+			ok = ok || r == '_' || r == '.' || r == '-'
+		}
+		if !ok {
+			return false
+		}
+	}
+	return true
+}
+
+func (d *Daemon) sshPaneClient(paneID string) (*ssh.Client, error) {
+	pn := d.findPane(paneID)
+	if pn == nil {
+		return nil, fmt.Errorf("no pane %q", paneID)
+	}
+	pn.mu.Lock()
+	if !pn.info.IsSSH() {
+		pn.mu.Unlock()
+		return nil, fmt.Errorf("pane %q is not an SSH pane", paneID)
+	}
+	proc, _ := pn.proc.(*sshProc)
+	pn.mu.Unlock()
+	if proc == nil {
+		return nil, errors.New("SSH session is disconnected")
+	}
+	return proc.sshClient()
 }
 
 func clampPct(v float64) float64 {

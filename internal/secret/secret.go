@@ -34,6 +34,15 @@ func PasswordKey(profileID string) string { return profileID + ":password" }
 // PassphraseKey returns the secret key for a profile's private-key passphrase.
 func PassphraseKey(profileID string) string { return profileID + ":passphrase" }
 
+// IdentityPasswordKey returns the secret key for a reusable identity's password.
+func IdentityPasswordKey(identityID string) string { return "id:" + identityID + ":password" }
+
+// IdentityPassphraseKey returns the secret key for a reusable identity's key passphrase.
+func IdentityPassphraseKey(identityID string) string { return "id:" + identityID + ":passphrase" }
+
+// IdentityPrivateKeyKey returns the secret key for a reusable identity's inline private key PEM.
+func IdentityPrivateKeyKey(identityID string) string { return "id:" + identityID + ":private_key" }
+
 // DeleteProfile removes all stored secrets for profileID, ignoring missing
 // entries.
 func DeleteProfile(s Store, profileID string) error {
@@ -42,6 +51,25 @@ func DeleteProfile(s Store, profileID string) error {
 	}
 	var firstErr error
 	for _, k := range []string{PasswordKey(profileID), PassphraseKey(profileID)} {
+		if err := s.Delete(k); err != nil && !errors.Is(err, ErrNotFound) && firstErr == nil {
+			firstErr = err
+		}
+	}
+	return firstErr
+}
+
+// DeleteIdentity removes all stored secrets for identityID, ignoring missing
+// entries.
+func DeleteIdentity(s Store, identityID string) error {
+	if s == nil || identityID == "" {
+		return nil
+	}
+	var firstErr error
+	for _, k := range []string{
+		IdentityPasswordKey(identityID),
+		IdentityPassphraseKey(identityID),
+		IdentityPrivateKeyKey(identityID),
+	} {
 		if err := s.Delete(k); err != nil && !errors.Is(err, ErrNotFound) && firstErr == nil {
 			firstErr = err
 		}
